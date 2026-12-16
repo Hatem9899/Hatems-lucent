@@ -947,6 +947,8 @@ export const zh: Dictionary = {
   "settings.barFloating": "悬浮",
   "settings.barFull": "全宽",
   "settings.barOutline": "轮廓线",
+  "settings.stoneBar": "整条栏使用石纹",
+  "settings.stoneBarHint": "开始按钮后的抛光石纹铺满整条栏，代替纯色。",
   "settings.screenCornersSection": "屏幕圆角",
   "settings.screenCorners": "圆角屏幕",
   "settings.screenCornersHint": "将每块屏幕的四角涂黑，让屏幕看起来是圆角的。点击可穿透，截图中不会出现。",

@@ -947,6 +947,8 @@ export const ja: Dictionary = {
   "settings.barFloating": "フローティング",
   "settings.barFull": "全幅",
   "settings.barOutline": "輪郭線",
+  "settings.stoneBar": "バー全体を石にする",
+  "settings.stoneBarHint": "スタートボタンの磨かれた石が、単色の代わりにバー全体を覆います。",
   "settings.screenCornersSection": "画面の角",
   "settings.screenCorners": "画面の角を丸くする",
   "settings.screenCornersHint": "各画面の角を黒く塗り、画面が丸く見えるようにします。クリックは透過し、スクリーンショットには写りません。",

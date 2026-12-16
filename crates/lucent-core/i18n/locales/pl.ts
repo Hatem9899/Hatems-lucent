@@ -947,6 +947,8 @@ export const pl: Dictionary = {
   "settings.barFloating": "Pływający",
   "settings.barFull": "Pełna szerokość",
   "settings.barOutline": "Obramowanie",
+  "settings.stoneBar": "Kamień na całym pasku",
+  "settings.stoneBarHint": "Polerowany kamień spod przycisku Start pokrywa cały pasek zamiast jednolitego koloru.",
   "settings.screenCornersSection": "Rogi ekranu",
   "settings.screenCorners": "Zaokrąglone rogi ekranu",
   "settings.screenCornersHint": "Zaczernia rogi każdego ekranu, aby wyglądał na zaokrąglony. Kliknięcia przechodzą przez nie; zrzuty ekranu nigdy ich nie pokazują.",

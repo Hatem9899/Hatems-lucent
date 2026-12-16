@@ -1309,6 +1309,7 @@ fn copy_look(to: &mut Settings, from: &Settings) {
     to.dim_minimized = from.dim_minimized;
     to.minimized_opacity = from.minimized_opacity;
     to.bar_outline = from.bar_outline;
+    to.stone_bar = from.stone_bar;
     to.dock_radius = from.dock_radius;
     to.glass_refraction = from.glass_refraction;
     to.start_button_width = from.start_button_width;

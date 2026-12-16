@@ -947,6 +947,8 @@ export const it: Dictionary = {
   "settings.barFloating": "Fluttuante",
   "settings.barFull": "Larghezza piena",
   "settings.barOutline": "Contorno",
+  "settings.stoneBar": "Pietra su tutta la barra",
+  "settings.stoneBarHint": "La pietra levigata del pulsante Start copre tutta la barra al posto del colore pieno.",
   "settings.screenCornersSection": "Angoli dello schermo",
   "settings.screenCorners": "Angoli dello schermo arrotondati",
   "settings.screenCornersHint": "Colora di nero gli angoli di ogni schermo per farlo sembrare arrotondato. I clic passano attraverso; gli screenshot non li mostrano mai.",

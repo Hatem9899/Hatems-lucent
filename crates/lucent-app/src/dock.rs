@@ -1722,6 +1722,33 @@ impl Dock {
         Hover { wave: wave_height(self.beat, self.settings.music_bulge as f32), phase: self.beat_phase, ..self.droplet.hover() }
     }
 
+    /// Does « Pierre sur toute la barre » (`stone_bar`) paint the capsule now? Only on an app-icon theme with a stone (or
+    /// Liquid Glass, whose « stone » is veins of light on a clear picture: the glass stays see-through under them),
+    /// while the Start button shows that stone (a picture of the user's own takes the same texture), with the capsule on
+    /// show (not « Mode Clear ») and no music cover behind it.
+    fn stone_bar_on(&self) -> bool {
+        self.settings.stone_bar
+            && !self.settings.clear_mode
+            && self.media.is_none()
+            && (self.theme.icon_theme || is_glass(&self.theme))
+            && widgets::brand::stone_image(&self.theme.id).is_some()
+            && !self.has_music_backdrop()
+    }
+
+    /// The theme's stone across the whole capsule, under every tile, with the Start button's polish: a soft reflection
+    /// cut along the diagonal and a bevel lit from the top left.
+    fn paint_stone_bar(&self, p: &mut Painter) {
+        if !self.stone_bar_on() {
+            return;
+        }
+        let r = self.pill();
+        let radius = self.radius();
+        p.quad(Quad::new(r[0], r[1], r[2], r[3], [0.0; 4]).radius(radius).media(0.0, stone_uv(r[2] / r[3].max(1.0))));
+        let w = |a| [1.0, 1.0, 1.0, a];
+        let bevel = if self.settings.bar_outline { 1.0 } else { 0.0 };
+        p.quad(Quad::new(r[0], r[1], r[2], r[3], w(0.0)).radius(radius).ramp(2.0, [0.0, 0.5, 0.51], [w(0.1), w(0.04), w(0.0)]).border_ramp(bevel, [w(0.32), w(0.08), w(0.18)]));
+    }
+
     /// Â« Mode Clear Â»: the bar's own capsule is gone (main.rs draws it at opacity 0); the Start button, the open-apps
     /// group and every widget get a capsule of their own instead.
     fn paint_clear_capsules(&self, p: &mut Painter) {
@@ -2034,6 +2061,7 @@ impl Dock {
         }
         let wave_wake = self.step_beat(dt);
         let mut p = Painter::new(s, self.window);
+        self.paint_stone_bar(&mut p);
         self.paint_clear_capsules(&mut p);
         self.paint_start(&mut p, hovered.as_ref());
         match self.strip_window(0) {

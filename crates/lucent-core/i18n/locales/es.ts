@@ -947,6 +947,8 @@ export const es: Dictionary = {
   "settings.barFloating": "Flotante",
   "settings.barFull": "Ancho completo",
   "settings.barOutline": "Contorno",
+  "settings.stoneBar": "Piedra en toda la barra",
+  "settings.stoneBarHint": "La piedra pulida del botón Inicio cubre toda la barra en lugar del color liso.",
   "settings.screenCornersSection": "Esquinas de la pantalla",
   "settings.screenCorners": "Esquinas de pantalla redondeadas",
   "settings.screenCornersHint": "Pinta de negro las esquinas de cada pantalla para que se vea redondeada. Los clics pasan a través; las capturas nunca las muestran.",

@@ -947,6 +947,8 @@ export const de: Dictionary = {
   "settings.barFloating": "Schwebend",
   "settings.barFull": "Volle Breite",
   "settings.barOutline": "Kontur",
+  "settings.stoneBar": "Stein auf der ganzen Leiste",
+  "settings.stoneBarHint": "Der polierte Stein hinter der Start-Schaltfläche bedeckt die ganze Leiste statt der einfarbigen Fläche.",
   "settings.screenCornersSection": "Bildschirmecken",
   "settings.screenCorners": "Abgerundete Bildschirmecken",
   "settings.screenCornersHint": "Färbt die Ecken jedes Bildschirms schwarz, damit er abgerundet wirkt. Klicks gehen hindurch; Screenshots zeigen sie nie.",

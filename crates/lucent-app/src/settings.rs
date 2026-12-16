@@ -1224,6 +1224,8 @@ fn build() -> Table {
     b.row(K("settings.minimizedOpacity"), None, Ctl::Slider { get: |s| s.minimized_opacity, set: |s, v| s.minimized_opacity = v, min: 0.2, max: 1.0, step: 0.04, fmt: pct }).show = |s| s.dim_minimized;
     b.row(K("sysmenu.clear"), Some("settings.clearHint"), toggle!(clear_mode));
     b.row(K("settings.barOutline"), None, toggle!(bar_outline));
+    // « Pierre sur toute la barre »: only the app-icon themes have a stone.
+    b.row(K("settings.stoneBar"), Some("settings.stoneBarHint"), toggle!(stone_bar)).show = |s| crate::widgets::brand::stone_image(&s.theme).is_some();
     b.row(K("sysmenu.captureVisible"), Some("sysmenu.captureVisibleHint"), toggle!(capture_visible));
     // « Coins d'écran arrondis » (`corners.rs`): black rounded corners on every screen, off by default.
     b.sec(K("settings.screenCornersSection"), None);

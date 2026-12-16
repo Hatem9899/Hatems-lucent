@@ -947,6 +947,8 @@ export const tr: Dictionary = {
   "settings.barFloating": "Yüzen",
   "settings.barFull": "Tam genişlik",
   "settings.barOutline": "Kenar çizgisi",
+  "settings.stoneBar": "Tüm çubukta taş",
+  "settings.stoneBarHint": "Başlat düğmesinin cilalı taşı düz renk yerine tüm çubuğu kaplar.",
   "settings.screenCornersSection": "Ekran köşeleri",
   "settings.screenCorners": "Yuvarlak ekran köşeleri",
   "settings.screenCornersHint": "Ekranın yuvarlak görünmesi için her ekranın köşelerini siyaha boyar. Tıklamalar içinden geçer; ekran görüntülerinde asla görünmez.",

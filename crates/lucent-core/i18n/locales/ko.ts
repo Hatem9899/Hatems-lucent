@@ -947,6 +947,8 @@ export const ko: Dictionary = {
   "settings.barFloating": "플로팅",
   "settings.barFull": "전체 너비",
   "settings.barOutline": "윤곽선",
+  "settings.stoneBar": "바 전체에 돌 질감",
+  "settings.stoneBarHint": "시작 버튼 뒤의 광택 돌 질감이 단색 대신 바 전체를 덮습니다.",
   "settings.screenCornersSection": "화면 모서리",
   "settings.screenCorners": "둥근 화면 모서리",
   "settings.screenCornersHint": "모든 화면의 모서리를 검게 칠해 화면이 둥글게 보이게 합니다. 클릭은 통과하며 스크린샷에는 나타나지 않습니다.",

@@ -960,6 +960,8 @@ export const nl: Dictionary = {
   "settings.barFloating": "Zwevend",
   "settings.barFull": "Volledige breedte",
   "settings.barOutline": "Omlijning",
+  "settings.stoneBar": "Steen over de hele balk",
+  "settings.stoneBarHint": "De gepolijste steen achter de Startknop bedekt de hele balk in plaats van de effen kleur.",
   "settings.screenCornersSection": "Schermhoeken",
   "settings.screenCorners": "Afgeronde schermhoeken",
   "settings.screenCornersHint": "Kleurt de hoeken van elk scherm zwart zodat het scherm afgerond lijkt. Klikken gaan erdoorheen; screenshots tonen ze nooit.",

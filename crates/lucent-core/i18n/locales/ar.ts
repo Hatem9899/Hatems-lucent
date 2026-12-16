@@ -947,6 +947,8 @@ export const ar: Dictionary = {
   "settings.barFloating": "عائم",
   "settings.barFull": "عرض كامل",
   "settings.barOutline": "الحد",
+  "settings.stoneBar": "نقشة الحجر على الشريط كله",
+  "settings.stoneBarHint": "نقشة الحجر المصقول اللي ورا زر البداية تغطي الشريط كله بدل اللون السادة.",
   "settings.screenCornersSection": "زوايا الشاشة",
   "settings.screenCorners": "زوايا شاشة مدوّرة",
   "settings.screenCornersHint": "يلوّن زوايا كل شاشة بالأسود فتبدو الشاشة مدوّرة. النقرات تمر من خلالها ولا تظهر في لقطات الشاشة.",

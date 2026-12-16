@@ -947,6 +947,8 @@ export const uk: Dictionary = {
   "settings.barFloating": "Плаваюча",
   "settings.barFull": "На всю ширину",
   "settings.barOutline": "Контур",
+  "settings.stoneBar": "Камінь на всій панелі",
+  "settings.stoneBarHint": "Полірований камінь кнопки «Пуск» вкриває всю панель замість суцільного кольору.",
   "settings.screenCornersSection": "Кути екрана",
   "settings.screenCorners": "Заокруглені кути екрана",
   "settings.screenCornersHint": "Зафарбовує кути кожного екрана чорним, щоб екран виглядав заокругленим. Кліки проходять крізь них; на знімках екрана їх немає.",

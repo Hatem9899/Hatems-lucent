@@ -947,6 +947,8 @@ export const ru: Dictionary = {
   "settings.barFloating": "Плавающая",
   "settings.barFull": "Во всю ширину",
   "settings.barOutline": "Контур",
+  "settings.stoneBar": "Камень на всей панели",
+  "settings.stoneBarHint": "Полированный камень кнопки «Пуск» покрывает всю панель вместо сплошного цвета.",
   "settings.screenCornersSection": "Углы экрана",
   "settings.screenCorners": "Скруглённые углы экрана",
   "settings.screenCornersHint": "Закрашивает углы каждого экрана чёрным, чтобы экран выглядел скруглённым. Клики проходят насквозь; на снимках экрана их нет.",

@@ -947,6 +947,8 @@ export const fa: Dictionary = {
   "settings.barFloating": "شناور",
   "settings.barFull": "تمام‌عرض",
   "settings.barOutline": "خط دور",
+  "settings.stoneBar": "سنگ روی کل نوار",
+  "settings.stoneBarHint": "سنگ صیقلی پشت دکمه شروع به جای رنگ ساده کل نوار را می‌پوشاند.",
   "settings.screenCornersSection": "گوشه‌های صفحه",
   "settings.screenCorners": "گوشه‌های گرد صفحه",
   "settings.screenCornersHint": "گوشه‌های هر صفحه را سیاه می‌کند تا صفحه گرد به نظر برسد. کلیک‌ها از آن عبور می‌کنند و در اسکرین‌شات دیده نمی‌شود.",

@@ -947,6 +947,8 @@ export const pt: Dictionary = {
   "settings.barFloating": "Flutuante",
   "settings.barFull": "Largura total",
   "settings.barOutline": "Contorno",
+  "settings.stoneBar": "Pedra em toda a barra",
+  "settings.stoneBarHint": "A pedra polida do botão Iniciar cobre toda a barra em vez da cor sólida.",
   "settings.screenCornersSection": "Cantos da tela",
   "settings.screenCorners": "Cantos da tela arredondados",
   "settings.screenCornersHint": "Pinta de preto os cantos de cada tela para que ela pareça arredondada. Os cliques passam através; as capturas nunca os mostram.",
