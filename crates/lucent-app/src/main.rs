@@ -30,6 +30,7 @@ pub static RTSSHooksCompatibility: u32 = 0;
 
 mod ambiance;
 mod automations;
+mod corners;
 mod diag;
 mod dock;
 mod floating;
@@ -1259,6 +1260,8 @@ struct App {
     undoing: bool,
     /// Pictures floating over every window, and the saved ones still to open once the main dock is up.
     floaters: Vec<floating::Floater>,
+    /// « Coins d'écran arrondis »: the black rounded corners of every screen (`corners.rs`).
+    corners: corners::Corners,
     /// Dock widgets dropped on the screen (`pinned.rs`), and the saved ones waiting for the main dock.
     /// A drag held over an app icon: (its window, since, brought forward).
     drag_hover: Option<(i64, Instant, bool)>,
@@ -2424,6 +2427,7 @@ impl App {
     fn on_watch(&mut self, event: watch::Event, event_loop: &ActiveEventLoop) {
         match event {
             watch::Event::Fullscreen(i, hwnd, full) => {
+                self.corners.update(&self.settings);
                 let Some(bar) = self.bars.get_mut(i).filter(|b| b.hwnd.0 as isize == hwnd) else { return };
                 bar.full = full;
                 if full {
@@ -2476,6 +2480,7 @@ impl App {
                 if let Some(t) = &mut self.taskbar {
                     t.screens_changed(screens);
                 }
+                self.corners.update(&self.settings);
                 if let Err(e) = self.sync_bars(event_loop) {
                     return self.retry_bars(event_loop, e);
                 }
@@ -2487,6 +2492,8 @@ impl App {
                 }
             }
             watch::Event::Tick => {
+                // The screen corners follow the screens and step away from a fullscreen app or a game.
+                self.corners.update(&self.settings);
                 // A lost GPU device draws nothing again: a new copy of Lucent takes over (it closes this one, taskbar first).
                 if lucent_render::device_lost() && !self.restarting {
                     self.restarting = true;
@@ -2586,6 +2593,7 @@ impl App {
             }
             watch::Event::Game(on) => {
                 self.set_gaming(on);
+                self.corners.update(&self.settings);
                 let mut pid = 0;
                 unsafe { windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid)) };
                 // Once per game, and not again for one just started from the launcher.
@@ -3431,6 +3439,9 @@ impl App {
         }
         if new.music_ambiance != old.music_ambiance {
             self.sync_ambient();
+        }
+        if (new.screen_corners, new.screen_corner_radius, new.screen_corners_hide_fullscreen) != (old.screen_corners, old.screen_corner_radius, old.screen_corners_hide_fullscreen) {
+            self.corners.update(&new);
         }
         if new.dynamic_notch != old.dynamic_notch {
             self.sync_notch(event_loop);
@@ -5326,6 +5337,7 @@ fn main() {
         history: Vec::new(),
         undoing: false,
         floaters: Vec::new(),
+        corners: corners::Corners::default(),
         drag_hover: None,
         pinned: Vec::new(),
         pinned_pending: db_pinned,

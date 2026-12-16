@@ -1225,6 +1225,16 @@ fn build() -> Table {
     b.row(K("sysmenu.clear"), Some("settings.clearHint"), toggle!(clear_mode));
     b.row(K("settings.barOutline"), None, toggle!(bar_outline));
     b.row(K("sysmenu.captureVisible"), Some("sysmenu.captureVisibleHint"), toggle!(capture_visible));
+    // « Coins d'écran arrondis » (`corners.rs`): black rounded corners on every screen, off by default.
+    b.sec(K("settings.screenCornersSection"), None);
+    b.row(K("settings.screenCorners"), Some("settings.screenCornersHint"), toggle!(screen_corners));
+    b.row(
+        K("settings.screenCornerRadius"),
+        None,
+        Ctl::Slider { get: |s| s.screen_corner_radius, set: |s, v| s.screen_corner_radius = v, min: 4.0, max: 48.0, step: 1.0, fmt: px },
+    )
+    .show = |s| s.screen_corners;
+    b.row(K("settings.screenCornersHideFullscreen"), None, toggle!(screen_corners_hide_fullscreen)).show = |s| s.screen_corners;
     b.sec(Native(Text::StartButton), None);
     b.row(Label::None, None, Ctl::Actions(&[(K("startbtn.change"), Cmd::StartImage), (K("startbtn.windows"), Cmd::UseWindowsLogo), (K("startbtn.reset"), Cmd::ResetStartImage)]));
     b.row(K("frame.fit"), None, seg(&["cover", "contain"], |s| s.start_button_fit.clone(), |s, v| s.start_button_fit = v.into(), |l, v| dk(l, &format!("frame.{v}"), v)));

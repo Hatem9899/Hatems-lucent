@@ -192,12 +192,12 @@ fn sanitize_value(value: &mut Value, profile: Option<&str>, user: Option<&str>) 
 }
 
 /// Appearance and behaviour settings only: no location, accounts, providers, paths or custom CSS.
-const SETTINGS_KEYS: [&str; 44] = [
+const SETTINGS_KEYS: [&str; 47] = [
     "theme", "size", "position", "monitorPinned", "taskbarMode", "hideOnFullscreen", "fullscreenDwellReveal", "autoHideDock",
     "dockAllMonitors", "glassAllMonitors", "macosWindowAnimation", "windowAnimationStyle", "windowAnimationSpeed", "glassTint",
     "simulation", "doNotDisturb", "launchAtLogin", "ecoMode", "language", "glassFrostLevel", "clearMode", "musicAmbiance",
     "glassBulge", "iconMagnify", "soundWave", "musicBulge", "captureVisible", "disabledModules", "appsScope", "winKeySearch", "winKeyMenu", "altTab", "altTabHover", "adminKeys", "searchHotkey", "windowOverlap",
-    "dockOffset", "fullWidth", "barOutline", "startButtonWidth", "startButtonFit", "dockRadius", "glassRefraction", "schema",
+    "dockOffset", "fullWidth", "barOutline", "screenCorners", "screenCornerRadius", "screenCornersHideFullscreen", "startButtonWidth", "startButtonFit", "dockRadius", "glassRefraction", "schema",
 ];
 
 /// Every monitor: device, primary, rect, work area, refresh rate and effective DPI scale.

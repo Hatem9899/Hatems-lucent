@@ -212,6 +212,10 @@ pub const DEFAULT_MINIMIZED_OPACITY: f64 = 0.72;
 /// The dock's distance from its screen edge until the user moves it (`window_manager::EDGE_MARGIN`).
 pub const DEFAULT_DOCK_OFFSET: f64 = 10.0;
 pub const MAX_DOCK_OFFSET: f64 = 48.0;
+/// « Coins d'écran arrondis »: the radius of the black screen corners (logical px) and its slider range.
+pub const DEFAULT_SCREEN_CORNER_RADIUS: f64 = 14.0;
+pub const MIN_SCREEN_CORNER_RADIUS: f64 = 4.0;
+pub const MAX_SCREEN_CORNER_RADIUS: f64 = 48.0;
 /// Where a dock dragged by its bar may rest: up to this far from its edge (logical px; the dock clamps it to its screen).
 pub const MAX_DRAG_OFFSET: f64 = 4000.0;
 
@@ -407,6 +411,13 @@ pub struct Settings {
     pub auto_hide_style: String,
     /// « Contour » (every theme): the bar border, its inner lip, the tile rings and the glass rim. Off = no line at all.
     pub bar_outline: bool,
+    /// « Coins d'écran arrondis »: a black rounded mask in each corner of every screen, so the screen itself looks
+    /// rounded (the corner outside the arc is painted black). Click-through, never in captures. Off by default.
+    pub screen_corners: bool,
+    /// Radius of those corners, logical px (4 .. 48).
+    pub screen_corner_radius: f64,
+    /// The corners step away while a fullscreen app or a game covers their screen. On by default.
+    pub screen_corners_hide_fullscreen: bool,
     /// Clock format: "auto" (the language decides) | "12h" | "24h" (any language).
     pub time_format: String,
     /// The clock's date order: "auto" (the language's) | "dmy" (31/12/2026) | "mdy" (12/31/2026) | "ymd" (2026-12-31).
@@ -537,6 +548,9 @@ impl Default for Settings {
             per_monitor_media: false,
             auto_hide_style: "slide".into(),
             bar_outline: true,
+            screen_corners: false,
+            screen_corner_radius: DEFAULT_SCREEN_CORNER_RADIUS,
+            screen_corners_hide_fullscreen: true,
             time_format: "auto".into(),
             date_format: "auto".into(),
             start_button_image_path: None,
@@ -665,6 +679,11 @@ impl Settings {
         if !matches!(settings.app_volume_step, 1 | 2 | 5) {
             settings.app_volume_step = 5;
         }
+        settings.screen_corner_radius = if settings.screen_corner_radius.is_finite() {
+            settings.screen_corner_radius.clamp(MIN_SCREEN_CORNER_RADIUS, MAX_SCREEN_CORNER_RADIUS)
+        } else {
+            DEFAULT_SCREEN_CORNER_RADIUS
+        };
         if !matches!(settings.time_format.as_str(), "12h" | "24h") {
             settings.time_format = "auto".into();
         }
