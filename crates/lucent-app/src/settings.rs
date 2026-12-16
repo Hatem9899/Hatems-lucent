@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use lucent_core::graphics;
 use lucent_core::i18n::{Lang, Text, tr as native, ui as tr, ui_dyn, ui_fill};
 use lucent_core::providers::prayer_times;
-use lucent_core::storage::settings::{MAX_BAR_EXTRA, MAX_BAR_HEIGHT, MAX_TRAY_ICON_SIZE, MIN_BAR_HEIGHT, MIN_TRAY_ICON_SIZE, Settings, WorldClock};
+use lucent_core::storage::settings::{MAX_BAR_EXTRA, MAX_BAR_HEIGHT, MAX_SCREEN_CORNER_RADIUS, MAX_TRAY_ICON_SIZE, MIN_BAR_HEIGHT, MIN_SCREEN_CORNER_RADIUS, MIN_TRAY_ICON_SIZE, Settings, WorldClock};
 use lucent_render::{Gpu, Quad, Rgba};
 use windows::Win32::Foundation::RECT;
 use winit::event::{ElementState, MouseButton, WindowEvent};
@@ -1231,7 +1231,7 @@ fn build() -> Table {
     b.row(
         K("settings.screenCornerRadius"),
         None,
-        Ctl::Slider { get: |s| s.screen_corner_radius, set: |s, v| s.screen_corner_radius = v, min: 4.0, max: 48.0, step: 1.0, fmt: px },
+        Ctl::Slider { get: |s| s.screen_corner_radius, set: |s, v| s.screen_corner_radius = v, min: MIN_SCREEN_CORNER_RADIUS, max: MAX_SCREEN_CORNER_RADIUS, step: 1.0, fmt: px },
     )
     .show = |s| s.screen_corners;
     b.row(K("settings.screenCornersHideFullscreen"), None, toggle!(screen_corners_hide_fullscreen)).show = |s| s.screen_corners;

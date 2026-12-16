@@ -109,7 +109,7 @@ impl Corners {
                     Corner::BottomLeft => (r.left, r.bottom - size),
                     Corner::BottomRight => (r.right - size, r.bottom - size),
                 };
-                match create(x, y, size, corner) {
+                match create(x, y, size, corner, true) {
                     Some(hwnd) => self.windows.push(Window { hwnd, screen: i, shown: false }),
                     None => eprintln!("lucent-obsidian: screen corner window could not be made"),
                 }
@@ -204,13 +204,16 @@ fn register_class() {
     }
 }
 
-fn create(x: i32, y: i32, size: i32, corner: Corner) -> Option<HWND> {
+/// `exclude`: left out of screen captures (always, but for the on-screen test that reads the pixels back).
+fn create(x: i32, y: i32, size: i32, corner: Corner, exclude: bool) -> Option<HWND> {
     unsafe {
         let module = GetModuleHandleW(None).ok()?;
         let ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
         let hwnd = CreateWindowExW(ex, CLASS, w!("Lucent screen corner"), WS_POPUP, x, y, size, size, None, None, Some(module.into()), None).ok()?;
         // Windows 10 2004+; older builds keep the corners capturable, which is only cosmetic.
-        let _ = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+        if exclude {
+            let _ = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+        }
         if !paint(hwnd, x, y, size, corner) {
             let _ = DestroyWindow(hwnd);
             return None;
@@ -308,6 +311,44 @@ mod tests {
                 assert_eq!(tl, coverage(Corner::BottomRight, n, n - 1 - x, n - 1 - y));
             }
         }
+    }
+
+    /// A real corner window on the main screen's top-left corner, read back from the screen: black at the corner,
+    /// untouched inside the arc. Shows a 48 px corner for a moment: `cargo test -p lucent-app corners -- --ignored`.
+    #[test]
+    #[ignore]
+    fn a_corner_window_paints_black_on_screen() {
+        use windows::Win32::Graphics::Gdi::GetPixel;
+        use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW};
+        let pixel = |x: i32, y: i32| unsafe {
+            let dc = GetDC(None);
+            let c = GetPixel(dc, x, y).0;
+            ReleaseDC(None, dc);
+            c
+        };
+        let pump = || unsafe {
+            let mut msg = MSG::default();
+            for _ in 0..50 {
+                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    DispatchMessageW(&msg);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        };
+        let inside_before = pixel(44, 44);
+        register_class();
+        let hwnd = create(0, 0, 48, Corner::TopLeft, false).expect("corner window");
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+        pump();
+        let (corner, inside) = (pixel(1, 1), pixel(44, 44));
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+        assert_eq!(corner & 0x00FF_FFFF, 0, "the screen's corner pixel is black (got {corner:#08x})");
+        assert_eq!(inside, inside_before, "inside the arc the screen is untouched");
     }
 
     #[test]
