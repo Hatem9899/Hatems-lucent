@@ -301,6 +301,13 @@ pub struct Media {
     pub frames: Vec<(Vec<u8>, Duration)>,
 }
 
+impl Media {
+    /// The picture without its pixels: what a layout needs.
+    pub fn size_only(&self) -> Media {
+        Media { w: self.w, h: self.h, frames: Vec::new() }
+    }
+}
+
 /// More frames than this are dropped (a long GIF at the button's size is still a few MB).
 const MAX_FRAMES: usize = 400;
 

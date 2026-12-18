@@ -634,6 +634,12 @@ impl GlassRenderer {
         self.staged(pixels.len());
     }
 
+    /// The theme's stone, drawn by `Quad::stone`; None frees it.
+    pub fn set_stone(&mut self, stone: Option<(u32, u32, &[u8])>) {
+        self.ui.set_stone(&self.device, &self.queue, stone);
+        self.staged(stone.map_or(0, |x| x.2.len()));
+    }
+
     /// (Re)build the pyramid for `levels` and the bind groups that read it. Same sizes as the WebGL version.
     fn ensure_chain(&mut self, b: usize, levels: u32) {
         if self.blurs[b].levels == levels && !self.blurs[b].chain.is_empty() {

@@ -33,7 +33,7 @@ pub struct Quad {
     pub stops: [f32; 4],
     pub fill: [Rgba; 3],
     pub edge: [Rgba; 3],
-    /// Texture kind (0 none, 1 icon layer, 2 media, 3 picture layer), layer, inset px, mask.
+    /// Texture kind (0 none, 1 icon layer, 2 media or, at layer 1, the stone, 3 picture layer), layer, inset px, mask.
     pub tex: [f32; 4],
     pub uv: [f32; 4],
     /// Clip rect `[left, top, right, bottom]` px in the target (scrolling lists).
@@ -121,6 +121,12 @@ impl Quad {
         self.uv = uv;
         self
     }
+    /// The theme's stone over the rect, `uv` = the part shown (its own texture, beside the Start picture's).
+    pub fn stone(mut self, uv: [f32; 4]) -> Quad {
+        self.tex = [2.0, 1.0, 0.0, 0.0];
+        self.uv = uv;
+        self
+    }
     /// Picture `layer` (album art, image frame) over the rect, `uv` = the part shown.
     pub fn picture(mut self, layer: u32, uv: [f32; 4]) -> Quad {
         self.tex = [3.0, layer as f32, 0.0, 0.0];
@@ -171,6 +177,8 @@ pub(crate) struct UiPipeline {
     icons_view: wgpu::TextureView,
     media: wgpu::Texture,
     media_view: wgpu::TextureView,
+    /// The theme's stone; the shared empty array until a dock sets one.
+    stone_view: wgpu::TextureView,
     pictures: wgpu::Texture,
     pictures_view: wgpu::TextureView,
     group: wgpu::BindGroup,
@@ -212,6 +220,7 @@ impl Shared {
                 tex_entry(1, wgpu::TextureViewDimension::D2Array),
                 tex_entry(2, wgpu::TextureViewDimension::D2),
                 tex_entry(4, wgpu::TextureViewDimension::D2Array),
+                tex_entry(5, wgpu::TextureViewDimension::D2Array),
                 wgpu::BindGroupLayoutEntry { binding: 3, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
             ],
         });
@@ -269,16 +278,16 @@ impl UiPipeline {
         let media = tex2d(device, 1, 1, 1, 1, "start media");
         queue.write_texture(media.as_image_copy(), &[0; 4], wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4), rows_per_image: None }, wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 });
         let media_view = media.create_view(&wgpu::TextureViewDescriptor::default());
-        let group = Self::bind_group(device, &shared.layout, &globals, &shared.empty_view, &media_view, &shared.empty_view, &shared.sampler);
+        let group = Self::bind_group(device, &shared.layout, &globals, [&shared.empty_view, &media_view, &shared.empty_view, &shared.empty_view], &shared.sampler);
         UiPipeline {
-            shared: shared.clone(), globals, instances, capacity, media, media_view, group, count: 0,
+            shared: shared.clone(), globals, instances, capacity, media, media_view, stone_view: shared.empty_view.clone(), group, count: 0,
             icons: shared.empty.clone(), icons_view: shared.empty_view.clone(),
             pictures: shared.empty.clone(), pictures_view: shared.empty_view.clone(),
         }
     }
 
     fn rebind(&mut self, device: &wgpu::Device) {
-        self.group = Self::bind_group(device, &self.shared.layout, &self.globals, &self.icons_view, &self.media_view, &self.pictures_view, &self.shared.sampler);
+        self.group = Self::bind_group(device, &self.shared.layout, &self.globals, [&self.icons_view, &self.media_view, &self.pictures_view, &self.stone_view], &self.shared.sampler);
     }
 
     pub(crate) fn release_transient(&mut self, device: &wgpu::Device) {
@@ -298,7 +307,7 @@ impl UiPipeline {
         })
     }
 
-    fn bind_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, globals: &wgpu::Buffer, icons: &wgpu::TextureView, media: &wgpu::TextureView, pictures: &wgpu::TextureView, sampler: &wgpu::Sampler) -> wgpu::BindGroup {
+    fn bind_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, globals: &wgpu::Buffer, [icons, media, pictures, stone]: [&wgpu::TextureView; 4], sampler: &wgpu::Sampler) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("ui"),
             layout,
@@ -308,6 +317,7 @@ impl UiPipeline {
                 wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(media) },
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(sampler) },
                 wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(pictures) },
+                wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(stone) },
             ],
         })
     }
@@ -382,6 +392,19 @@ impl UiPipeline {
             self.rebind(device);
         }
         queue.write_texture(self.media.as_image_copy(), pixels, wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 4), rows_per_image: Some(h) }, wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 });
+    }
+
+    /// The theme's stone (premultiplied RGBA8, `w * h * 4`); None frees it.
+    pub(crate) fn set_stone(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, stone: Option<(u32, u32, &[u8])>) {
+        self.stone_view = match stone.filter(|(w, h, px)| *w > 0 && *h > 0 && px.len() == (w * h * 4) as usize) {
+            Some((w, h, pixels)) => {
+                let texture = tex2d(device, w, h, 1, 1, "theme stone");
+                queue.write_texture(texture.as_image_copy(), pixels, wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 4), rows_per_image: Some(h) }, wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 });
+                array_view(&texture)
+            }
+            None => self.shared.empty_view.clone(),
+        };
+        self.rebind(device);
     }
 
     pub(crate) fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, size: [f32; 2], quads: &[Quad]) {

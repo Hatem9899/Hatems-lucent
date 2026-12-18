@@ -976,15 +976,15 @@ impl Bar {
         }
     }
 
-    /// The Start button's stone follows the theme; the user's own picture takes the same texture over.
+    /// The stone (Start button, whole bar) follows the theme. With the user's own Start picture only the bar shows it.
     fn sync_stone(&mut self) {
-        let want = (self.dock.media.is_none() && widgets::brand::stone_image(&self.dock.theme.id).is_some()).then(|| self.dock.theme.id.clone());
+        let shows = self.dock.media.is_none() || self.dock.settings.stone_bar;
+        let want = (shows && widgets::brand::stone_image(&self.dock.theme.id).is_some()).then(|| self.dock.theme.id.clone());
         if want == self.stone {
             return;
         }
-        if let Some(m) = want.as_deref().and_then(widgets::brand::stone_image).and_then(|b| ui::icons::load_media(b, MEDIA_MAX_H)) {
-            self.renderer.set_media(m.w, m.h, &m.frames[0].0);
-        }
+        let stone = want.as_deref().and_then(widgets::brand::stone_image).and_then(|b| ui::icons::load_media(b, MEDIA_MAX_H));
+        self.renderer.set_stone(stone.as_ref().map(|m| (m.w, m.h, m.frames[0].0.as_slice())));
         self.stone = want;
         self.dirty = true;
     }
@@ -1741,7 +1741,7 @@ impl App {
     fn create_bar(&mut self, event_loop: &ActiveEventLoop, monitor: MonitorHandle, index: usize) -> Result<Bar, String> {
         let (base, full) = self.base(&monitor).ok_or("GetMonitorInfo failed")?;
         let mut dock = Dock::new(self.settings_for(&monitor), self.lang);
-        dock.media = self.media.clone();
+        dock.media = self.media.as_ref().map(Media::size_only);
         dock.set_start_list(self.start_list.clone());
         dock.set_primary(index == 0);
         let r = dock.placement(base, monitor.scale_factor());
@@ -1859,7 +1859,7 @@ impl App {
             refused: None,
         };
         bar.dock.set_layout(self.layout_of(&bar.monitor));
-        if let Some(m) = &bar.dock.media {
+        if let Some(m) = &self.media {
             bar.renderer.set_media(m.w, m.h, &m.frames[self.media_due.map_or(0, |_| bar.dock.media_frame)].0);
         }
         bar.dock.set_attention_apps(self.flashing_apps.clone());
@@ -3492,7 +3492,7 @@ impl App {
             self.media = new.start_button_image_path.as_deref().and_then(start_media);
             self.media_due = self.media.as_ref().filter(|m| m.frames.len() > 1).map(|m| Instant::now() + m.frames[0].1);
             for bar in &mut self.bars {
-                bar.dock.media = self.media.clone();
+                bar.dock.media = self.media.as_ref().map(Media::size_only);
                 bar.dock.media_frame = 0;
                 if let Some(m) = &self.media {
                     bar.renderer.set_media(m.w, m.h, &m.frames[0].0);
@@ -4827,14 +4827,18 @@ impl ApplicationHandler<UserEvent> for App {
             s.dynamic_notch = false;
             self.apply_settings(event_loop, s, true);
         }
-        // Animated Start picture: the next frame at its own delay, nothing in between.
-        if let Some(due) = self.media_due.filter(|d| now >= *d) {
+        // Animated Start picture: the next frame at its own delay, nothing in between. While every bar is hidden (auto-hide,
+        // a game) it waits: each frame was still sent to the graphics card, for nobody.
+        let on_show = self.bars.iter().any(|b| b.shown);
+        if let Some(due) = self.media_due.filter(|d| on_show && now >= *d) {
             if let Some(m) = &self.media {
                 let next = (self.bars.first().map_or(0, |b| b.dock.media_frame) + 1) % m.frames.len();
                 for bar in &mut self.bars {
                     bar.dock.media_frame = next;
-                    bar.renderer.set_media(m.w, m.h, &m.frames[next].0);
-                    bar.force();
+                    if bar.shown {
+                        bar.renderer.set_media(m.w, m.h, &m.frames[next].0);
+                        bar.force();
+                    }
                 }
                 // Catch up without bursts after a long stall (the window was occluded, the PC slept).
                 self.media_due = Some((due + m.frames[next].1).max(now));
@@ -4844,11 +4848,11 @@ impl ApplicationHandler<UserEvent> for App {
         let bars = &mut self.bars;
         self.anims.retain(|key, _| bars.iter().any(|b| b.dock.pictures.peek(key).is_some()));
         for (key, (frames, i, due)) in &mut self.anims {
-            if now < *due {
+            if !on_show || now < *due {
                 continue;
             }
             *i = (*i + 1) % frames.len();
-            for bar in bars.iter_mut() {
+            for bar in bars.iter_mut().filter(|b| b.shown) {
                 if let Some((layer, _)) = bar.dock.pictures.peek(key) {
                     bar.renderer.set_picture(layer, &frames[*i].0);
                     bar.force();
@@ -4962,7 +4966,7 @@ impl ApplicationHandler<UserEvent> for App {
             }
         }
         let save = self.island.as_ref().and_then(|is| is.save_at);
-        let next = self.bars.iter().filter_map(|b| b.wake_at).chain(self.media_due).chain(self.anims.values().map(|a| a.2)).chain(self.floaters.iter().filter_map(|f| f.due)).chain(self.pinned.iter().flat_map(|p| [p.wake, p.save_at]).flatten()).chain(self.island_wake).chain(save).chain(self.toast_due).chain(self.prayer_due).chain(self.calendar_due).chain(self.picker.as_ref().and_then(|p| p.wake)).chain(self.settings_panel.as_ref().and_then(|p| p.wake)).chain(self.settings_save).chain(self.switcher.as_ref().and_then(|s| s.due)).min();
+        let next = self.bars.iter().filter_map(|b| b.wake_at).chain(self.media_due.into_iter().chain(self.anims.values().map(|a| a.2)).filter(|_| on_show)).chain(self.floaters.iter().filter_map(|f| f.due)).chain(self.pinned.iter().flat_map(|p| [p.wake, p.save_at]).flatten()).chain(self.island_wake).chain(save).chain(self.toast_due).chain(self.prayer_due).chain(self.calendar_due).chain(self.picker.as_ref().and_then(|p| p.wake)).chain(self.settings_panel.as_ref().and_then(|p| p.wake)).chain(self.settings_save).chain(self.switcher.as_ref().and_then(|s| s.due)).min();
         let next = next.into_iter().chain(self.ambiance.due()).chain(self.ambient_cover_due).min();
         event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }

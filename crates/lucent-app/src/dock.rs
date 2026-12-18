@@ -1724,12 +1724,11 @@ impl Dock {
 
     /// Does « Pierre sur toute la barre » (`stone_bar`) paint the capsule now? Only on an app-icon theme with a stone (or
     /// Liquid Glass, whose « stone » is veins of light on a clear picture: the glass stays see-through under them),
-    /// while the Start button shows that stone (a picture of the user's own takes the same texture), with the capsule on
-    /// show (not « Mode Clear ») and no music cover behind it.
-    fn stone_bar_on(&self) -> bool {
+    /// with the capsule on show (not « Mode Clear ») and no music cover behind it. A Start picture of the user's own
+    /// changes nothing: it lies over the stone.
+    pub fn stone_bar_on(&self) -> bool {
         self.settings.stone_bar
             && !self.settings.clear_mode
-            && self.media.is_none()
             && (self.theme.icon_theme || is_glass(&self.theme))
             && widgets::brand::stone_image(&self.theme.id).is_some()
             && !self.has_music_backdrop()
@@ -1743,7 +1742,7 @@ impl Dock {
         }
         let r = self.pill();
         let radius = self.radius();
-        p.quad(Quad::new(r[0], r[1], r[2], r[3], [0.0; 4]).radius(radius).media(0.0, stone_uv(r[2] / r[3].max(1.0))));
+        p.quad(Quad::new(r[0], r[1], r[2], r[3], [0.0; 4]).radius(radius).stone(stone_uv(r[2] / r[3].max(1.0))));
         let w = |a| [1.0, 1.0, 1.0, a];
         let bevel = if self.settings.bar_outline { 1.0 } else { 0.0 };
         p.quad(Quad::new(r[0], r[1], r[2], r[3], w(0.0)).radius(radius).ramp(2.0, [0.0, 0.5, 0.51], [w(0.1), w(0.04), w(0.0)]).border_ramp(bevel, [w(0.32), w(0.08), w(0.18)]));
@@ -2239,6 +2238,10 @@ impl Dock {
             Quad::new(r[0], r[1], r[2], r[3], if hover { t.card_hover } else { t.card }).border(1.0, t.track)
         };
         let mut base = base.radius(radius).opacity(a);
+        if self.media.is_some() && self.stone_bar_on() {
+            // Around a letterboxed picture and through a see-through one, the bar's stone goes on: no flat tile over it.
+            base.fill = [[0.0; 4]; 3];
+        }
         if self.widgets.menu_open() {
             base = base.border(1.5, t.accent);
         }
@@ -2260,7 +2263,7 @@ impl Dock {
         }
         if glass || (t.icon_theme && widgets::brand::stone_image(&t.id).is_some()) {
             let face = |q: Quad| q.radius(radius).opacity(a);
-            p.quad(face(Quad::new(r[0], r[1], r[2], r[3], [0.0; 4]).media(0.0, stone_uv(r[2] / r[3].max(1.0)))));
+            p.quad(face(Quad::new(r[0], r[1], r[2], r[3], [0.0; 4]).stone(stone_uv(r[2] / r[3].max(1.0)))));
             // The polished face: a soft box's reflection cut along the diagonal, and a bevel lit from the top left.
             let w = |a| [1.0, 1.0, 1.0, a];
             p.quad(face(Quad::new(r[0], r[1], r[2], r[3], w(0.0)).ramp(2.0, [0.0, 0.5, 0.51], [w(if hover { 0.2 } else { 0.13 }), w(if hover { 0.1 } else { 0.05 }), w(if hover { 0.04 } else { 0.0 })]).border_ramp(1.0, [w(0.42), w(0.12), w(0.26)])));
@@ -4051,6 +4054,28 @@ mod tests {
         d.media = Some(Media { w: 100, h: 100, frames: Vec::new() });
         d.settings.start_button_fit = "contain".into();
         assert_eq!(h(&d), tile);
+    }
+
+    #[test]
+    fn a_start_picture_keeps_the_stone_across_the_bar() {
+        // The stone's quads: kind 2 (media), layer 1.
+        let stones = |d: &mut Dock| {
+            let pill = d.pill();
+            let f = d.frame(1.0 / 60.0, &mut Fixed, 1.0);
+            (f.quads.iter().filter(|q| q.tex[0] == 2.0 && q.tex[1] == 1.0 && q.rect[2] >= pill[2] - 1.0).count(), f.quads.iter().filter(|q| q.tex[0] == 2.0 && q.tex[1] == 0.0).count())
+        };
+        let mut d = dock(Lang::En);
+        d.theme = theme::theme("obsidian", "#0A84FF");
+        d.settings.theme = "obsidian".into();
+        d.settings.stone_bar = true;
+        assert_eq!(stones(&mut d), (1, 0), "no picture: the stone, across the bar");
+        for fit in ["cover", "contain"] {
+            d.settings.start_button_fit = fit.into();
+            d.media = Some(Media { w: 200, h: 100, frames: Vec::new() });
+            assert_eq!(stones(&mut d), (1, 1), "{fit}: the stone stays under the picture");
+        }
+        d.settings.stone_bar = false;
+        assert_eq!(stones(&mut d).0, 0);
     }
 
     #[test]

@@ -10,6 +10,7 @@ struct Globals {
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var t_icons: texture_2d_array<f32>;
 @group(0) @binding(2) var t_media: texture_2d<f32>;
+@group(0) @binding(5) var t_stone: texture_2d_array<f32>;
 @group(0) @binding(3) var s_ui: sampler;
 @group(0) @binding(4) var t_pictures: texture_2d_array<f32>;
 
@@ -151,7 +152,8 @@ fn fs_ui(v: VsOut) -> @location(0) vec4f {
     let tuv = mix(v.uv.xy, v.uv.zw, q);
     // tex.x = 1 + sharpening (`ICON_SHARPEN`) for an icon.
     let icon = textureSampleBias(t_icons, s_ui, tuv, i32(v.tex.y + 0.5), clamp(1.0 - v.tex.x, -0.5, 0.0));
-    let media = textureSample(t_media, s_ui, tuv);
+    // tex.y = 1: the theme's stone instead of the Start picture.
+    let media = select(textureSample(t_media, s_ui, tuv), textureSample(t_stone, s_ui, tuv, 0), v.tex.y > 0.5);
     // tex.x = 3 + mip bias: a blurred picture (the mini player's backdrop).
     let picture = textureSampleBias(t_pictures, s_ui, tuv, i32(v.tex.y + 0.5), max(v.tex.x - 3.0, 0.0));
     let inside = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);

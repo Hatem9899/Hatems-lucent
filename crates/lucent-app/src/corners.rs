@@ -19,7 +19,7 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetForegroundWindow, HWND_TOPMOST, RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GW_HWNDPREV, GetForegroundWindow, GetWindow, GetWindowRect, HWND_TOPMOST, IsWindowVisible, RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
     SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowDisplayAffinity, SetWindowPos, ShowWindow, ULW_ALPHA, UpdateLayeredWindow,
     WDA_EXCLUDEFROMCAPTURE, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
@@ -136,6 +136,7 @@ impl Corners {
     fn visibility(&mut self, hide_fullscreen: bool) {
         let fg = foreground_info(unsafe { GetForegroundWindow() });
         let d3d = hide_fullscreen && d3d_fullscreen();
+        let own: Vec<HWND> = self.windows.iter().map(|w| w.hwnd).collect();
         for w in &mut self.windows {
             let Some(screen) = self.screens.get(w.screen) else { continue };
             let monitor = screen.rect();
@@ -152,11 +153,36 @@ impl Corners {
                         let _ = ShowWindow(w.hwnd, SW_SHOWNOACTIVATE);
                         w.shown = true;
                     }
-                    // Another topmost window (a game launcher, a tooltip) may have come over it.
+                    // Another topmost window (a game launcher, a tooltip) may have come over it; otherwise it is left alone:
+                    // putting a window on top makes Windows compose the screen again.
+                    if !covered_by_another(w.hwnd, &own) {
+                        continue;
+                    }
                     let _ = SetWindowPos(w.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
                 }
             }
         }
+    }
+}
+
+/// Does a visible window that is not a corner lie over this one?
+fn covered_by_another(hwnd: HWND, own: &[HWND]) -> bool {
+    unsafe {
+        let mut r = RECT::default();
+        if GetWindowRect(hwnd, &mut r).is_err() {
+            return false;
+        }
+        let mut above = hwnd;
+        // Windows above a topmost one are few; the bound only guards against the list changing under the walk.
+        for _ in 0..256 {
+            let Ok(next) = GetWindow(above, GW_HWNDPREV) else { return false };
+            above = next;
+            let mut o = RECT::default();
+            if !own.contains(&above) && IsWindowVisible(above).as_bool() && GetWindowRect(above, &mut o).is_ok() && o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top {
+                return true;
+            }
+        }
+        false
     }
 }
 
