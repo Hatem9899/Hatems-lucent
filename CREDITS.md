@@ -17,6 +17,13 @@ Ideas taken, re-implemented from scratch:
 
 No Orchard Core source code, assets or text are included in Lucent.
 
+## Coucou (animation timing)
+
+The rhythm of the file pocket's gulp (timeline, springs and squash in `crates/lucent-app/src/pocket.rs`) is ported from
+the file drop of [Coucou](https://github.com/Louis-CFM/coucou) (`windows/src/upload/sequence.ts`), Copyright (c) 2026
+Louis Raillé, under the [MIT License](https://github.com/Louis-CFM/coucou/blob/main/LICENSE). The creature is Lucent's own
+drawing: Coucou's name, its Mochi character, artwork and sounds are not under that licence and are not used here.
+
 ## Libraries
 
 Dependencies keep their own licenses, listed in `Cargo.toml` and the crates' manifests (winit, wgpu, the `windows`

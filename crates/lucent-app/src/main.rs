@@ -41,6 +41,7 @@ mod hover;
 mod island;
 mod preview_actions;
 mod pinned;
+mod pocket;
 
 /// `kv` key of the media widget floating as the LiveIsland (its layout item; empty = closed).
 const KV_ISLAND: &str = "island_widget";
@@ -160,7 +161,7 @@ enum UserEvent {
     /// Files dropped from Explorer on a dock window: HWND, client point (physical px), paths.
     Drop(isize, i32, i32, Dropped),
     /// A drag over a dock window (client physical px), None once it left.
-    DragHover(isize, Option<(i32, i32)>, bool),
+    DragHover(isize, Option<(i32, i32)>, bool, usize),
     /// Explorer items resolved off the UI thread, in drop order.
     PinsDropped(usize, Vec<apps_enum::Pin>),
     /// The jump list of the app whose menu opened on this bar (its window, the app's id).
@@ -4329,6 +4330,12 @@ impl ApplicationHandler<UserEvent> for App {
                     self.toast(event_loop, toast::Toast::new("game-boost", "success", title, Some(line)));
                 }
             }
+            UserEvent::Data(topic, _) if topic == "pocket:dragged" => {
+                for bar in &mut self.bars {
+                    bar.dock.pocket_dragged();
+                    bar.redraw();
+                }
+            }
             UserEvent::Data(topic, _) if topic == "shelf:dragged" => {
                 for bar in &mut self.bars {
                     bar.dock.widgets.input.pointer_up(Button::Left, (-1.0, -1.0));
@@ -4488,10 +4495,14 @@ impl ApplicationHandler<UserEvent> for App {
                 self.command(0, cmd, event_loop);
             }
             UserEvent::AltTab(key, wins, at) => self.on_alt_tab(event_loop, key, wins, at),
-            UserEvent::DragHover(hwnd, at, pinnable) => {
+            UserEvent::DragHover(hwnd, at, pinnable, files) => {
                 let Some(bar) = self.bars.iter_mut().find(|b| b.hwnd.0 as isize == hwnd) else { return };
                 let p = at.map(|(x, y)| (x as f32 / bar.scale as f32, y as f32 / bar.scale as f32));
-                let slot = p.filter(|_| pinnable).and_then(|p| bar.dock.pin_destination(p));
+                // Files over the bar: the Start button wants them. On it, they are its own, not pins for the strip.
+                if bar.dock.pocket_hover(p.filter(|_| files > 0)) {
+                    bar.redraw();
+                }
+                let slot = p.filter(|p| pinnable && !bar.dock.on_pocket(*p)).and_then(|p| bar.dock.pin_destination(p));
                 if bar.dock.preview_pin(slot) {
                     bar.redraw();
                 }
@@ -4524,8 +4535,17 @@ impl ApplicationHandler<UserEvent> for App {
                 bar.redraw();
             }
             UserEvent::Drop(hwnd, x, y, what) => {
-                let Some(bar) = self.bars.iter().find(|b| b.hwnd.0 as isize == hwnd) else { return };
+                let Some(bar) = self.bars.iter_mut().find(|b| b.hwnd.0 as isize == hwnd) else { return };
                 let p = (x as f32 / bar.scale as f32, y as f32 / bar.scale as f32);
+                let what = match what {
+                    Dropped::Files(paths) if bar.dock.on_pocket(p) => {
+                        bar.dock.pocket_eat(p, paths.len());
+                        bar.redraw();
+                        self.runner.send(Act::PocketAdd(paths));
+                        return;
+                    }
+                    other => other,
+                };
                 let shelf = bar.dock.widgets.items.iter().any(|it| it.widget == "shelf");
                 if shelf && (matches!(what, Dropped::Text(_)) || bar.dock.on_shelf(p)) {
                     self.runner.send(Act::ShelfAdd(what));
@@ -5236,8 +5256,8 @@ fn main() {
         let _ = drops.lock().send_event(UserEvent::Drop(hwnd, x, y, what));
     }));
     let hovers = Mutex::new(proxy.clone());
-    file_drag::on_hover(Box::new(move |hwnd, at, pinnable| {
-        let _ = hovers.lock().send_event(UserEvent::DragHover(hwnd, at, pinnable));
+    file_drag::on_hover(Box::new(move |hwnd, at, pinnable, files| {
+        let _ = hovers.lock().send_event(UserEvent::DragHover(hwnd, at, pinnable, files));
     }));
     let keys = Mutex::new(proxy.clone());
     win_key::set_handler(move |press| {

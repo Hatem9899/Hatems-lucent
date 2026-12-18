@@ -414,6 +414,11 @@ pub struct Settings {
     /// « Pierre sur toute la barre »: an app-icon theme's polished stone (the Start button's) across the whole capsule
     /// instead of its flat colour. Off by default; themes without a stone keep their surface.
     pub stone_bar: bool,
+    /// « Poche à fichiers »: files dropped on the Start button are swallowed (its picture turns into a creature that eats
+    /// them) and dragged back out of it all at once. On by default: nothing shows until files are dragged over the bar.
+    pub file_pocket: bool,
+    /// The pocket empties once its files were dropped somewhere; off, they stay for the next one.
+    pub file_pocket_empty: bool,
     /// « Coins d'écran arrondis »: a black rounded mask in each corner of every screen, so the screen itself looks
     /// rounded (the corner outside the arc is painted black). Click-through, never in captures. Off by default.
     pub screen_corners: bool,
@@ -557,6 +562,8 @@ impl Default for Settings {
             auto_hide_style: "slide".into(),
             bar_outline: true,
             stone_bar: false,
+            file_pocket: true,
+            file_pocket_empty: true,
             screen_corners: false,
             screen_corner_radius: DEFAULT_SCREEN_CORNER_RADIUS,
             screen_corner_top_left: true,

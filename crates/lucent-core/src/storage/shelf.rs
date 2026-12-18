@@ -18,12 +18,20 @@ pub struct ShelfItem {
 }
 
 fn paths(db: &Db) -> Vec<String> {
-    db.kv_get(KEY).and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default()
+    stored(db, KEY)
+}
+
+pub(super) fn stored(db: &Db, key: &str) -> Vec<String> {
+    db.kv_get(key).and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default()
 }
 
 /// The shelf as shown: entries whose file is gone are left out (kept in the list, they come back with the drive).
 pub fn list(db: &Db) -> Vec<ShelfItem> {
-    paths(db)
+    items(paths(db))
+}
+
+pub(super) fn items(paths: Vec<String>) -> Vec<ShelfItem> {
+    paths
         .into_iter()
         .filter_map(|path| {
             let p = std::path::Path::new(&path);
@@ -39,7 +47,7 @@ fn save(db: &Db, all: &[String]) -> Result<Vec<ShelfItem>, String> {
 }
 
 /// `added` put first (newest first), duplicates (any case) dropped, at most `MAX` kept.
-fn merged(mut all: Vec<String>, added: Vec<String>) -> Vec<String> {
+pub(super) fn merged(mut all: Vec<String>, added: Vec<String>) -> Vec<String> {
     for p in added.into_iter().take(MAX) {
         all.retain(|x| !x.eq_ignore_ascii_case(&p));
         all.insert(0, p);

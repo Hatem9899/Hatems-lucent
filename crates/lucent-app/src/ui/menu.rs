@@ -29,6 +29,9 @@ pub enum Action {
     /// Start button: pick a picture or GIF for it, or go back to the Lucent mark.
     StartPicture,
     StartPictureReset,
+    /// Start button holding files (`pocket.rs`): all of them on the clipboard, or out of it.
+    PocketCopy,
+    PocketEmpty,
     /// Start button: its shape.
     StartSquare,
     StartCircle,
@@ -212,7 +215,8 @@ impl Action {
             Action::Sleep => "moon",
             Action::Restart | Action::RestartConfirm => "rotate-cw",
             Action::Reveal => "external-link",
-            Action::CopyPath => return None,
+            Action::CopyPath | Action::PocketCopy => return None,
+            Action::PocketEmpty => "x",
             Action::Properties => "settings-2",
             Action::Tools | Action::Tool(_) | Action::Jump(_) | Action::JumpHead => return None,
             Action::Shutdown | Action::ShutdownConfirm => "power",
@@ -329,6 +333,12 @@ pub fn shape_entries(lang: Lang, round: bool, width: f64, side: bool) -> Vec<Ent
         (Lang::Zh, Action::StartOval) => "椭圆形按钮",
         _ => i18n::bi(lang, fr, en),
     }, if a == now { '\u{E73E}' } else { ' ' }, true, i == 0)).collect()
+}
+
+/// On a Start button that holds `n` files: above everything else.
+pub fn pocket_entries(lang: Lang, n: usize) -> [Entry; 2] {
+    let label = |key| intern(i18n::ui_fill(lang, key, &[("n", &n.to_string())]));
+    [entry(Action::PocketCopy, label("menu.pocketCopy"), '\u{E8C8}', true, false), entry(Action::PocketEmpty, label("menu.pocketEmpty"), '\u{E711}', true, false)]
 }
 
 /// On the Start button: its picture, then the bar's own entries.

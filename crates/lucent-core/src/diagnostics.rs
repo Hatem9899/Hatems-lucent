@@ -192,12 +192,12 @@ fn sanitize_value(value: &mut Value, profile: Option<&str>, user: Option<&str>) 
 }
 
 /// Appearance and behaviour settings only: no location, accounts, providers, paths or custom CSS.
-const SETTINGS_KEYS: [&str; 52] = [
+const SETTINGS_KEYS: [&str; 54] = [
     "theme", "size", "position", "monitorPinned", "taskbarMode", "hideOnFullscreen", "fullscreenDwellReveal", "autoHideDock",
     "dockAllMonitors", "glassAllMonitors", "macosWindowAnimation", "windowAnimationStyle", "windowAnimationSpeed", "glassTint",
     "simulation", "doNotDisturb", "launchAtLogin", "ecoMode", "language", "glassFrostLevel", "clearMode", "musicAmbiance",
     "glassBulge", "iconMagnify", "soundWave", "musicBulge", "captureVisible", "disabledModules", "appsScope", "winKeySearch", "winKeyMenu", "altTab", "altTabHover", "adminKeys", "searchHotkey", "windowOverlap",
-    "dockOffset", "fullWidth", "barOutline", "stoneBar", "screenCorners", "screenCornerRadius", "screenCornerTopLeft", "screenCornerTopRight", "screenCornerBottomLeft", "screenCornerBottomRight", "screenCornersHideFullscreen", "startButtonWidth", "startButtonFit", "dockRadius", "glassRefraction", "schema",
+    "dockOffset", "fullWidth", "barOutline", "stoneBar", "filePocket", "filePocketEmpty", "screenCorners", "screenCornerRadius", "screenCornerTopLeft", "screenCornerTopRight", "screenCornerBottomLeft", "screenCornerBottomRight", "screenCornersHideFullscreen", "startButtonWidth", "startButtonFit", "dockRadius", "glassRefraction", "schema",
 ];
 
 /// Every monitor: device, primary, rect, work area, refresh rate and effective DPI scale.

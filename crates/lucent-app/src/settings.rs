@@ -1285,6 +1285,9 @@ fn build() -> Table {
     b.sec(K("settings.stoneBarSection"), None);
     b.row(Label::None, None, Ctl::Custom(Custom::Screens));
     b.row(K("settings.stoneBar"), Some("settings.stoneBarHint"), toggle!(stone_bar));
+    b.sec(K("settings.filePocketSection"), None);
+    b.row(K("settings.filePocket"), Some("settings.filePocketHint"), toggle!(file_pocket));
+    b.row(K("settings.filePocketEmpty"), Some("settings.filePocketEmptyHint"), toggle!(file_pocket_empty)).show = |s| s.file_pocket;
 
     // ------------------------------------------------ Widgets
     // ------------------------------------------------ Music
@@ -3281,7 +3284,7 @@ mod tests {
     fn the_claude_tab_holds_every_option_this_build_adds() {
         for r in &table().rows {
             if let Label::Key(k) = r.label {
-                if k.starts_with("settings.screenCorner") || k == "settings.stoneBar" {
+                if k.starts_with("settings.screenCorner") || k.starts_with("settings.filePocket") || k == "settings.stoneBar" {
                     assert_eq!(r.tab, Tab::Claude, "{k}");
                 }
             }

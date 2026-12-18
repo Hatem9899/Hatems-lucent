@@ -517,6 +517,8 @@ pub struct Dock {
     pub pending_cmd: Option<Command>,
     /// Widget side effects chosen in the dock's own menu (hidden icons, Start power): sent with the next frame.
     pending_acts: Vec<Act>,
+    /// The Start button's file pocket (its creature).
+    pocket: crate::pocket::Pocket,
     /// Eased adaptive foreground ink over bright live glass (0 = white, 1 = dark `#111113`).
     pub glass_ink: f32,
 }
@@ -624,6 +626,7 @@ impl Dock {
             pictures: Default::default(),
             media: None,
             media_frame: 0,
+            pocket: Default::default(),
             ambient: None,
             menu: None,
             window: (1.0, 1.0),
@@ -1150,6 +1153,49 @@ impl Dock {
     /// Every listed window with its app's icon rect (`icon_rect`).
     pub fn window_icons(&self) -> Vec<(i64, [f32; 4])> {
         self.apps.iter().filter_map(|a| Some((a, self.icon_rect(&a.id)?))).flat_map(|(a, r)| a.windows.iter().map(move |w| (w.hwnd, r))).collect()
+    }
+
+    /// Files held by the Start button's pocket (0 while the option is off).
+    fn pocket_count(&self) -> usize {
+        if self.settings.file_pocket { self.widgets.data.get("pocket").as_array().map_or(0, Vec::len) } else { 0 }
+    }
+
+    /// Would files let go at `p` be swallowed by the Start button?
+    pub fn on_pocket(&self, p: (f32, f32)) -> bool {
+        self.settings.file_pocket && self.key_at(self.unfold(p)) == Some(Key::Start)
+    }
+
+    /// Files dragged over the bar (None: they left, or were let go). True when a redraw is due.
+    pub fn pocket_hover(&mut self, p: Option<(f32, f32)>) -> bool {
+        let at = p.filter(|_| self.settings.file_pocket).map(|p| (self.unfold(p), self.on_pocket(p)));
+        self.pocket.hover(at)
+    }
+
+    pub fn pocket_eat(&mut self, p: (f32, f32), files: usize) {
+        self.pocket.eat(self.unfold(p), files);
+    }
+
+    /// The drag that took the files out is over: its release never came to the bar.
+    pub fn pocket_dragged(&mut self) {
+        self.pocket.out = false;
+        self.press = None;
+        self.widgets.input.pointer_up(Button::Left, (-1.0, -1.0));
+    }
+
+    fn step_pocket(&mut self, dt: f32, hovered: Option<&Key>) -> bool {
+        if !std::mem::replace(&mut self.pocket.asked, true) {
+            self.pending_acts.push(Act::LoadPocket);
+        }
+        let Some(node) = self.layout.get(Node::Start) else { return false };
+        let peek = hovered == Some(&Key::Start) && self.menu.is_none() && !self.widgets.menu_open() && !self.resize_cursor();
+        let (r, n) = (self.rect_of(&Key::Start, node.w), self.pocket_count());
+        self.pocket.step(dt, n, peek, self.cursor, r)
+    }
+
+    fn paint_pocket(&self, p: &mut Painter, m: &mut dyn Measure) {
+        let Some(node) = self.layout.get(Node::Start).filter(|_| self.settings.file_pocket) else { return };
+        let (r, radius) = self.start_shape(node.w);
+        self.pocket.paint(p, m, r, radius, self.theme.accent, self.alpha.get(&Key::Start).copied().unwrap_or(1.0), self.rtl());
     }
 
     pub fn on_shelf(&self, p: (f32, f32)) -> bool {
@@ -2059,10 +2105,12 @@ impl Dock {
             }
         }
         let wave_wake = self.step_beat(dt);
+        moving |= self.step_pocket(dt, hovered.as_ref());
         let mut p = Painter::new(s, self.window);
         self.paint_stone_bar(&mut p);
         self.paint_clear_capsules(&mut p);
         self.paint_start(&mut p, hovered.as_ref());
+        self.paint_pocket(&mut p, m);
         match self.strip_window(0) {
             Some((x, w)) => {
                 let pill = self.pill();
@@ -2208,17 +2256,24 @@ impl Dock {
         self.press.as_ref().is_some_and(|pr| pr.button == Button::Left && pr.key.as_ref() == Some(key)) && self.drag.is_none() && self.key_at(self.cursor).as_ref() == Some(key)
     }
 
+    /// The Start button as drawn now (`w` its slot): its rect, smaller while pressed, and its corner radius.
+    fn start_shape(&self, w: f32) -> ([f32; 4], f32) {
+        let mut r = self.rect_of(&Key::Start, w);
+        let k = if self.pressed(&Key::Start) { 0.94 } else { 1.0 };
+        r = [r[0] + r[2] * (1.0 - k) / 2.0, r[1] + r[3] * (1.0 - k) / 2.0, r[2] * k, r[3] * k];
+        // The widget cards' corners (concentric with the capsule), squarer while the button is small.
+        if self.settings.start_button_round {
+            return (r, r[2].min(r[3]) / 2.0);
+        }
+        (r, (widgets::card_radius(self.radius() + self.start_room(w) / 2.0, &self.size) * k).min(start_radius(r[2], r[3])))
+    }
+
     fn paint_start(&self, p: &mut Painter, hovered: Option<&Key>) {
         let Some(node) = self.layout.get(Node::Start) else { return };
         let t = &self.theme;
         let a = self.alpha.get(&Key::Start).copied().unwrap_or(1.0);
-        let mut r = self.rect_of(&Key::Start, node.w);
-        let k = if self.pressed(&Key::Start) { 0.94 } else { 1.0 };
-        r = [r[0] + r[2] * (1.0 - k) / 2.0, r[1] + r[3] * (1.0 - k) / 2.0, r[2] * k, r[3] * k];
-        // The widget cards' corners (concentric with the capsule), squarer while the button is small.
-        let round = self.settings.start_button_round;
-        let most = if round { r[2].min(r[3]) / 2.0 } else { start_radius(r[2], r[3]) };
-        let radius = if round { most } else { (widgets::card_radius(self.radius() + self.start_room(node.w) / 2.0, &self.size) * k).min(most) };
+        let (r, radius) = self.start_shape(node.w);
+        let most = if self.settings.start_button_round { r[2].min(r[3]) / 2.0 } else { start_radius(r[2], r[3]) };
         // The glass tile's rim is a picture: its corners follow in steps, one picture each.
         // « Mode Legacy »: the 2.x button (card, thin border, vector capsule), not the glass stone.
         let legacy = self.settings.legacy_mode;
@@ -2706,6 +2761,19 @@ impl Dock {
         if let Some(a) = &mut self.sdrag {
             a.x = rel;
             return;
+        }
+        // Files in the Start button's pocket: a drag from it takes them out, whichever way it goes.
+        if let Some(Press { key: Some(Key::Start), at, button: Button::Left, .. }) = &self.press {
+            if self.pocket_count() > 0 && (p.0 - at.0).hypot(p.1 - at.1) > 6.0 {
+                self.press = None;
+                self.widgets.input.press_at = None;
+                self.menu = None;
+                self.close_preview();
+                self.widgets.close();
+                self.pocket.out = true;
+                self.pending_acts.push(Act::PocketDrag(unsafe { windows::Win32::System::Threading::GetCurrentThreadId() }, self.settings.file_pocket_empty));
+                return;
+            }
         }
         // The Start button dragged sideways: it moves along the bar.
         if let Some(Press { key: Some(Key::Start), at, button: Button::Left, .. }) = &self.press {
@@ -3318,6 +3386,10 @@ impl Dock {
                 let mut e = menu::start_entries(self.lang, self.settings.start_button_image_path.is_some() || self.settings.start_button_windows_logo);
                 let at = e.iter().position(|x| x.action == menu::Action::Undo).unwrap_or(e.len());
                 e.splice(at..at, menu::shape_entries(self.lang, self.settings.start_button_round, self.settings.start_button_width, self.side()));
+                if self.pocket_count() > 0 {
+                    e[0].separator_before = true;
+                    e.splice(0..0, menu::pocket_entries(self.lang, self.pocket_count()));
+                }
                 (Target::Start, e)
             }
             _ => (Target::Dock, menu::dock_entries(self.lang)),
@@ -3558,6 +3630,10 @@ impl Dock {
             _ => None,
         };
         match (action, app) {
+            (Action::PocketCopy | Action::PocketEmpty, _) => {
+                self.pending_acts.push(if action == Action::PocketCopy { Act::PocketCopy } else { Act::PocketEmpty });
+                return None;
+            }
             (Action::StartPicture, _) => return Some(Command::PickStartPicture),
             (Action::StartPictureReset, _) => return Some(Command::ResetStartPicture),
             (Action::PinStart, Some(a)) => return a.launch_path.clone().map(|target| Command::PinStart { target, name: a.name.clone(), icon_key: a.icon_key.clone() }),
@@ -4093,6 +4169,35 @@ mod tests {
             let menu = menu::widget_entries(Lang::En, "Remove Clock", None, locked, false);
             assert_eq!(menu.iter().any(|e| e.action == Action::RemoveWidget), !locked);
         }
+    }
+
+    #[test]
+    fn the_start_button_swallows_files_and_gives_them_back_in_one_drag() {
+        let mut d = dock(Lang::Ar);
+        let r = d.rect_of(&Key::Start, layout::start_tile(&d.size));
+        let at = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+        let acts = |d: &mut Dock| d.frame(1.0 / 60.0, &mut Fixed, 1.0).acts;
+        assert!(d.on_pocket(at) && !d.on_pocket(centre(&d, "a")), "the button only, not the apps beside it");
+        assert!(d.pocket_hover(Some(at)) && !d.pocket_hover(Some(at)), "a still pointer asks for no redraw");
+        d.pocket_hover(None);
+        // Empty: the button still slides along the bar.
+        d.pointer_move(at);
+        d.pointer_down(Button::Left, at, None);
+        d.pointer_move((at.0 + 30.0, at.1));
+        assert!(d.sdrag.is_some());
+        d.pointer_up(Button::Left, at, &mut Fixed, 1.0);
+        // Full: the same drag takes the files out, and the button stays.
+        d.widgets.data.apply("pocket", serde_json::json!([{"path": "a"}, {"path": "b"}]));
+        acts(&mut d);
+        d.pointer_down(Button::Left, at, None);
+        d.pointer_move((at.0 + 30.0, at.1 - 30.0));
+        assert!(d.sdrag.is_none() && d.press.is_none());
+        assert_eq!(acts(&mut d).iter().filter(|a| matches!(a, Act::PocketDrag(_, true))).count(), 1);
+        d.pocket_dragged();
+        // A plain click still opens the Start menu; the option off, the pocket is gone.
+        assert_eq!(click(&mut d, Button::Left, at), Some(Command::Start(true)));
+        d.settings.file_pocket = false;
+        assert!(!d.on_pocket(at) && d.pocket_count() == 0);
     }
 
     #[test]

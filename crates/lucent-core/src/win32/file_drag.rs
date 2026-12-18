@@ -2,6 +2,7 @@
 //! or any app. Only a copy is ever offered: the file stays where it is.
 
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows::Win32::Foundation::{E_FAIL, HGLOBAL, HWND, LPARAM, POINT, POINTL, WPARAM};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
@@ -13,7 +14,7 @@ use windows::Win32::System::Ole::{
 };
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
-use windows::Win32::UI::Shell::{BHID_DataObject, DragQueryFileW, HDROP, IShellItem, SHCreateItemFromParsingName, SHDoDragDrop};
+use windows::Win32::UI::Shell::{BHID_DataObject, DragQueryFileW, HDROP, ILFree, IShellItem, IShellItemArray, SHCreateItemFromParsingName, SHCreateShellItemArrayFromIDLists, SHDoDragDrop, SHGetIDListFromObject};
 use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, GetMessageW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW, WM_APP};
 use windows::core::{HSTRING, Ref, implement};
 
@@ -92,21 +93,24 @@ pub fn on_drop(sink: Sink) {
 }
 
 /// Where a drag over a dock window is (client physical px), None once it left or dropped: hovering an app icon
-/// brings that app forward unless the drag contains a pinnable item.
-pub type HoverSink = Box<dyn Fn(isize, Option<(i32, i32)>, bool) + Send + Sync>;
+/// brings that app forward unless the drag contains a pinnable item. Last: how many files it carries.
+pub type HoverSink = Box<dyn Fn(isize, Option<(i32, i32)>, bool, usize) + Send + Sync>;
 static HOVER: OnceLock<HoverSink> = OnceLock::new();
 
 pub fn on_hover(sink: HoverSink) {
     let _ = HOVER.set(sink);
 }
 
-fn hover(hwnd: isize, pt: Option<&POINTL>, pinnable: bool) {
+/// The pocket's files are being dragged out: Lucent's own windows do not take them back (that would count as handed over).
+static OUT: AtomicBool = AtomicBool::new(false);
+
+fn hover(hwnd: isize, pt: Option<&POINTL>, pinnable: bool, files: usize) {
     let Some(sink) = HOVER.get() else { return };
     sink(hwnd, pt.map(|pt| {
         let mut p = POINT { x: pt.x, y: pt.y };
         let _ = unsafe { ScreenToClient(HWND(hwnd as *mut _), &mut p) };
         (p.x, p.y)
-    }), pinnable);
+    }), pinnable, files);
 }
 
 #[implement(IDropTarget)]
@@ -115,6 +119,7 @@ struct Target {
     /// The drag over the window holds something we take.
     ok: std::cell::Cell<bool>,
     pinnable: std::cell::Cell<bool>,
+    files: std::cell::Cell<usize>,
 }
 
 impl Target_Impl {
@@ -125,32 +130,38 @@ impl Target_Impl {
 
 impl IDropTarget_Impl for Target_Impl {
     fn DragEnter(&self, data: Ref<IDataObject>, _keys: MODIFIERKEYS_FLAGS, pt: &POINTL, effect: *mut DROPEFFECT) -> windows::core::Result<()> {
+        if OUT.load(Ordering::SeqCst) {
+            self.ok.set(false);
+            unsafe { self.answer(effect) };
+            return Ok(());
+        }
         self.ok.set(data.as_ref().is_some_and(offers));
         // Inspect the paths only on entry, never on every mouse move or for text-only drags.
-        let pinnable = data.as_ref()
-            .filter(|d| unsafe { d.QueryGetData(&format(CF_HDROP)).is_ok() })
-            .and_then(files)
-            .is_some_and(|paths| paths.iter().any(|p| super::apps_enum::drop_name(std::path::Path::new(p)).is_some()));
+        let paths = data.as_ref().filter(|d| unsafe { d.QueryGetData(&format(CF_HDROP)).is_ok() }).and_then(files).unwrap_or_default();
+        let pinnable = paths.iter().any(|p| super::apps_enum::drop_name(std::path::Path::new(p)).is_some());
         self.pinnable.set(pinnable);
-        hover(self.hwnd, Some(pt), pinnable);
+        self.files.set(paths.len());
+        hover(self.hwnd, Some(pt), pinnable, paths.len());
         unsafe { self.answer(effect) };
         Ok(())
     }
 
     fn DragOver(&self, _keys: MODIFIERKEYS_FLAGS, pt: &POINTL, effect: *mut DROPEFFECT) -> windows::core::Result<()> {
-        hover(self.hwnd, Some(pt), self.pinnable.get());
+        if !OUT.load(Ordering::SeqCst) {
+            hover(self.hwnd, Some(pt), self.pinnable.get(), self.files.get());
+        }
         unsafe { self.answer(effect) };
         Ok(())
     }
 
     fn DragLeave(&self) -> windows::core::Result<()> {
-        hover(self.hwnd, None, false);
+        hover(self.hwnd, None, false, 0);
         Ok(())
     }
 
     fn Drop(&self, data: Ref<IDataObject>, _keys: MODIFIERKEYS_FLAGS, pt: &POINTL, effect: *mut DROPEFFECT) -> windows::core::Result<()> {
         unsafe { self.answer(effect) };
-        hover(self.hwnd, None, false);
+        hover(self.hwnd, None, false, 0);
         if let (Some(got), Some(sink)) = (data.as_ref().and_then(read), SINK.get()) {
             let mut p = POINT { x: pt.x, y: pt.y };
             let _ = unsafe { ScreenToClient(HWND(self.hwnd as *mut _), &mut p) };
@@ -181,7 +192,7 @@ pub fn accept(hwnd: HWND, on: bool) {
                         let _ = RevokeDragDrop(hwnd);
                         continue;
                     }
-                    let target: IDropTarget = Target { hwnd: m.wParam.0 as isize, ok: Default::default(), pinnable: Default::default() }.into();
+                    let target: IDropTarget = Target { hwnd: m.wParam.0 as isize, ok: Default::default(), pinnable: Default::default(), files: Default::default() }.into();
                     if let Err(e) = RegisterDragDrop(hwnd, &target) {
                         eprintln!("lucent-obsidian: drops: {e}");
                     }
@@ -209,6 +220,24 @@ fn data_object(path: &str, text: Option<&str>) -> windows::core::Result<IDataObj
     }
 }
 
+/// The same for several files, from any folders.
+fn data_object_all(paths: &[String]) -> windows::core::Result<IDataObject> {
+    unsafe {
+        let mut ids = Vec::new();
+        for p in paths {
+            // A file that went away since: the others still go.
+            if let Ok(id) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(p), None).and_then(|i| SHGetIDListFromObject(&i)) {
+                ids.push(id.cast_const());
+            }
+        }
+        let data = SHCreateShellItemArrayFromIDLists(&ids).and_then(|all: IShellItemArray| all.BindToHandler::<_, IDataObject>(None, &BHID_DataObject));
+        for id in ids {
+            ILFree(Some(id));
+        }
+        data
+    }
+}
+
 fn put_text(data: &IDataObject, text: &str) -> windows::core::Result<()> {
     let bytes: Vec<u8> = text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
     let g: HGLOBAL = super::clipboard::global_from(&bytes).map_err(|e| windows::core::Error::new(E_FAIL, e))?;
@@ -222,6 +251,14 @@ fn put_text(data: &IDataObject, text: &str) -> windows::core::Result<()> {
 /// shared for the time of the drag.
 pub fn copy_out(path: &str, text: Option<&str>, ui_thread: u32) -> Result<bool, String> {
     drag(|| data_object(path, text), ui_thread)
+}
+
+/// `copy_out` for several files in one drag; Lucent's own windows refuse it.
+pub fn copy_out_all(paths: &[String], ui_thread: u32) -> Result<bool, String> {
+    OUT.store(true, Ordering::SeqCst);
+    let r = drag(|| data_object_all(paths), ui_thread);
+    OUT.store(false, Ordering::SeqCst);
+    r
 }
 
 fn drag(data: impl FnOnce() -> windows::core::Result<IDataObject>, ui_thread: u32) -> Result<bool, String> {
@@ -241,7 +278,6 @@ fn drag(data: impl FnOnce() -> windows::core::Result<IDataObject>, ui_thread: u3
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicBool, Ordering};
     use windows::Win32::Foundation::LRESULT;
     use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
     use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT, SendInput, SetCapture};
@@ -250,6 +286,8 @@ mod tests {
     use windows::core::w;
 
     static DROPPED: std::sync::Mutex<Vec<Dropped>> = std::sync::Mutex::new(Vec::new());
+    /// `OUT` is one for the whole process: the tests that drag take turns.
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
     static PRESSED: AtomicBool = AtomicBool::new(false);
 
     #[test]
@@ -257,6 +295,7 @@ mod tests {
         use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile};
         use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
         use windows::core::Interface;
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
         // A real .lnk and shell data object, without taking over the desktop or moving the pointer.
         std::thread::spawn(|| unsafe {
             OleInitialize(None).unwrap();
@@ -270,7 +309,7 @@ mod tests {
             link.cast::<IPersistFile>().unwrap().Save(&HSTRING::from(file), true).unwrap();
             drop(link);
             let data = data_object(file, None).unwrap();
-            let target: IDropTarget = Target { hwnd: 0, ok: Default::default(), pinnable: Default::default() }.into();
+            let target: IDropTarget = Target { hwnd: 0, ok: Default::default(), pinnable: Default::default(), files: Default::default() }.into();
             let mut effect = DROPEFFECT_COPY;
             target.DragEnter(&data, Default::default(), POINTL::default(), &mut effect).unwrap();
             assert!(target.cast_object_ref::<Target>().unwrap().pinnable.get());
@@ -289,6 +328,35 @@ mod tests {
             assert!(pin.exe.unwrap().eq_ignore_ascii_case(exe.to_str().unwrap()));
             std::fs::remove_file(path).unwrap();
             std::fs::remove_dir(dir).unwrap();
+        }).join().unwrap();
+    }
+
+    #[test]
+    fn several_files_from_several_folders_leave_in_one_drag() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        std::thread::spawn(|| unsafe {
+            OleInitialize(None).unwrap();
+            let dir = std::env::temp_dir().join(format!("lucent-drag-all-{}", std::process::id()));
+            let made: Vec<String> = ["one\\a.txt", "two\\b.txt", "two\\صورة.png"].iter().map(|n| {
+                let p = dir.join(n);
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                std::fs::write(&p, "x").unwrap();
+                p.to_string_lossy().into_owned()
+            }).collect();
+            let data = data_object_all(&made).unwrap();
+            let Some(Dropped::Files(got)) = read(&data) else { panic!("no files in the drag") };
+            let real = |l: &[String]| { let mut v: Vec<_> = l.iter().map(|p| std::fs::canonicalize(p).unwrap()).collect(); v.sort(); v };
+            assert_eq!(real(&got), real(&made));
+            // Lucent's own windows refuse them while they are on their way out.
+            let target: IDropTarget = Target { hwnd: 0, ok: Default::default(), pinnable: Default::default(), files: Default::default() }.into();
+            let mut effect = DROPEFFECT_COPY;
+            OUT.store(true, Ordering::SeqCst);
+            target.DragEnter(&data, Default::default(), POINTL::default(), &mut effect).unwrap();
+            OUT.store(false, Ordering::SeqCst);
+            assert_eq!(effect, DROPEFFECT_NONE);
+            drop((target, data));
+            OleUninitialize();
+            std::fs::remove_dir_all(dir).unwrap();
         }).join().unwrap();
     }
 

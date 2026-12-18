@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use lucent_core::host::HostRef;
 use lucent_core::providers::{api_poller, prayer_times};
-use lucent_core::storage::{media, secrets, shelf};
+use lucent_core::storage::{media, pocket, secrets, shelf};
 use lucent_core::win32::file_drag::Dropped;
 use lucent_core::win32::games;
 use lucent_core::win32::media_smtc::{self, MediaCommand};
@@ -135,6 +135,13 @@ pub enum Act {
     /// Calendar quick-add (title, RFC 3339 start, end) and delete of a local event; the feed refetches.
     EventAdd(String, String, String),
     EventDelete(String),
+    /// The Start button's file pocket: read, swallow, all to the clipboard, empty, drag all out (the UI thread; empty it
+    /// once they were dropped).
+    LoadPocket,
+    PocketAdd(Vec<String>),
+    PocketCopy,
+    PocketEmpty,
+    PocketDrag(u32, bool),
     /// The file shelf: read, drop, remove one / all (None), open, copy to the clipboard (one / all).
     LoadShelf,
     ShelfAdd(Dropped),
@@ -573,6 +580,15 @@ fn shelf_answer(host: &HostRef, r: Result<Value, String>, done: Option<&str>) {
     }
 }
 
+/// What the pocket holds after a change; as it is now when the change failed.
+fn pocket_answer(host: &HostRef, r: Result<Vec<shelf::ShelfItem>, String>) {
+    let list = r.unwrap_or_else(|e| {
+        eprintln!("lucent-obsidian: file pocket: {e}");
+        pocket::list(host.db())
+    });
+    host.emit("pocket", value(&list));
+}
+
 fn open_game(target: &str, args: &str) -> Result<(), String> {
     if !args.is_empty() {
         apps_enum::shell_open(target, Some(args))
@@ -734,6 +750,19 @@ fn run(act: Act, host: &HostRef, rt: &tokio::runtime::Handle, poller: &Poller) {
         Act::EventDelete(uid) => {
             report("event", api_poller::delete_local_event(host.db(), &uid));
             refresh(host, rt, "calendar");
+        }
+        Act::LoadPocket => emit("pocket", value(&pocket::list(host.db()))),
+        Act::PocketAdd(paths) => pocket_answer(host, pocket::add(host.db(), paths)),
+        Act::PocketCopy => report("pocket", pocket::copy(host.db())),
+        Act::PocketEmpty => pocket_answer(host, pocket::clear(host.db())),
+        Act::PocketDrag(ui, empty) => {
+            let host = host.clone();
+            slow("drag", move || {
+                let r = pocket::drag_out(host.db(), empty, ui);
+                // The release went to the drag, not to the dock's window.
+                host.emit("pocket:dragged", Value::Null);
+                pocket_answer(&host, r);
+            })
         }
         Act::LoadShelf => emit("shelf", value(&shelf::list(host.db()))),
         Act::ShelfAdd(what) => shelf_answer(host, shelf::take(host.db(), what).map(|l| value(&l)), None),
