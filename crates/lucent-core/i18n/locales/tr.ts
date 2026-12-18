@@ -958,7 +958,7 @@ export const tr: Dictionary = {
   "settings.filePocketEmptyHint": "Dosyalar bir yere bırakılınca cep boşalır. Kapalıyken yeniden göndermek için kalırlar.",
   "menu.pocketCopy": "Dosyaları kopyala ({n})",
   "menu.pocketEmpty": "Cebi boşalt ({n})",
-  "settings.tab.claude": "Claude",
+  "settings.tab.extras": "Ekler",
   "settings.stoneBarSection": "Çubuk dokusu",
   "settings.screenCornersWhich": "Yuvarlak köşeler",
   "settings.screenCorners.all": "Tümü",

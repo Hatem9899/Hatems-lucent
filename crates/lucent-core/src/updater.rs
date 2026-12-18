@@ -1,5 +1,5 @@
 //! Updates of the native app, Tauri-free: a manifest shaped like the Tauri updater's `latest.json`, with the
-//! installer's SHA-256 beside its minisign signature, read from this repository's releases. Signed with the same key as the Tauri releases.
+//! installer's SHA-256 beside its minisign signature, read from this repository's releases. Signed with our own key.
 //!
 //! Only on demand (Settings › About); nothing here loops. The caller restores the taskbar, runs the verified
 //! installer and exits (`installer_args`). The minisign check is the caller's (`download`'s `signed`), so this crate
@@ -12,9 +12,9 @@ use serde::Serialize;
 use serde_json::Value;
 
 /// The manifest: an asset of the latest GitHub release.
-pub const FEED: &str = "https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest/download/latest.json";
-/// `plugins.updater.pubkey` of src-tauri/tauri.conf.json (minisign key id A6F52293A5FCBBB1).
-pub const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE2RjUyMjkzQTVGQ0JCQjEKUldTeHUveWxreUwxcG9sVElUNmU3dUwvL2x0UjU2bS94Z2xKNlQxOXpYL051Y1pjZUw1blZpNXcK";
+pub const FEED: &str = "https://github.com/Hatem9899/hatems-lucent/releases/latest/download/latest.json";
+/// This modified version's own key (`scripts/sign.mjs`): the original project's releases are not installed over it.
+pub const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ3RUI2MjI5RTY0NDEyNzMKUldSekVrVG1LV0xyUjVYZm5EYXYvWVZUMVcveFJ0VnFPLy9XUklZT1MrSmJWcWRFSnpuZzBqQzQK";
 /// The manifest's platform entry.
 const PLATFORM: &str = "windows-x86_64";
 

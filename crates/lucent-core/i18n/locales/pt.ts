@@ -958,7 +958,7 @@ export const pt: Dictionary = {
   "settings.filePocketEmptyHint": "Depois que os arquivos são soltos em algum lugar, o bolso fica vazio. Desativado, eles ficam para outro envio.",
   "menu.pocketCopy": "Copiar os arquivos ({n})",
   "menu.pocketEmpty": "Esvaziar o bolso ({n})",
-  "settings.tab.claude": "Claude",
+  "settings.tab.extras": "Extras",
   "settings.stoneBarSection": "Textura da barra",
   "settings.screenCornersWhich": "Cantos arredondados",
   "settings.screenCorners.all": "Todos",

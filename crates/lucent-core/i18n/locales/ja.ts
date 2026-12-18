@@ -958,7 +958,7 @@ export const ja: Dictionary = {
   "settings.filePocketEmptyHint": "ファイルをどこかにドロップするとポケットは空になります。オフにすると残り、もう一度送れます。",
   "menu.pocketCopy": "ファイルをコピー ({n})",
   "menu.pocketEmpty": "ポケットを空にする ({n})",
-  "settings.tab.claude": "Claude",
+  "settings.tab.extras": "追加機能",
   "settings.stoneBarSection": "バーの質感",
   "settings.screenCornersWhich": "丸くする角",
   "settings.screenCorners.all": "すべて",

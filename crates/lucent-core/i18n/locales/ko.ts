@@ -958,7 +958,7 @@ export const ko: Dictionary = {
   "settings.filePocketEmptyHint": "파일을 어딘가에 놓으면 주머니가 비워집니다. 끄면 남아 있어 다시 보낼 수 있습니다.",
   "menu.pocketCopy": "파일 복사 ({n})",
   "menu.pocketEmpty": "주머니 비우기 ({n})",
-  "settings.tab.claude": "Claude",
+  "settings.tab.extras": "추가 기능",
   "settings.stoneBarSection": "바 질감",
   "settings.screenCornersWhich": "둥근 모서리",
   "settings.screenCorners.all": "모두",

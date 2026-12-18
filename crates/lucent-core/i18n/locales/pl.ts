@@ -958,7 +958,7 @@ export const pl: Dictionary = {
   "settings.filePocketEmptyHint": "Gdy pliki zostaną gdzieś upuszczone, kieszeń jest pusta. Po wyłączeniu zostają do ponownego wysłania.",
   "menu.pocketCopy": "Kopiuj pliki ({n})",
   "menu.pocketEmpty": "Opróżnij kieszeń ({n})",
-  "settings.tab.claude": "Claude",
+  "settings.tab.extras": "Dodatki",
   "settings.stoneBarSection": "Tekstura paska",
   "settings.screenCornersWhich": "Zaokrąglone rogi",
   "settings.screenCorners.all": "Wszystkie",

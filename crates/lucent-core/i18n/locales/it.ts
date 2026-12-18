@@ -958,7 +958,7 @@ export const it: Dictionary = {
   "settings.filePocketEmptyHint": "Quando i file sono stati rilasciati da qualche parte, la tasca è vuota. Se disattivato, restano per un altro invio.",
   "menu.pocketCopy": "Copia i file ({n})",
   "menu.pocketEmpty": "Svuota la tasca ({n})",
-  "settings.tab.claude": "Claude",
+  "settings.tab.extras": "Extra",
   "settings.stoneBarSection": "Trama della barra",
   "settings.screenCornersWhich": "Angoli arrotondati",
   "settings.screenCorners.all": "Tutti",

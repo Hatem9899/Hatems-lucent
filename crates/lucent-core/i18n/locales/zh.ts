@@ -958,7 +958,7 @@ export const zh: Dictionary = {
   "settings.filePocketEmptyHint": "文件放到某处后，口袋会清空。关闭后文件会保留，可再次发送。",
   "menu.pocketCopy": "复制文件 ({n})",
   "menu.pocketEmpty": "清空口袋 ({n})",
-  "settings.tab.claude": "Claude",
+  "settings.tab.extras": "附加功能",
   "settings.stoneBarSection": "栏纹理",
   "settings.screenCornersWhich": "圆角位置",
   "settings.screenCorners.all": "全部",

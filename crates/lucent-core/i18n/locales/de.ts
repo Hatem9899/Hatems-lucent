@@ -958,7 +958,7 @@ export const de: Dictionary = {
   "settings.filePocketEmptyHint": "Sobald die Dateien irgendwo abgelegt sind, ist die Tasche leer. Ausgeschaltet bleiben sie für das nächste Mal.",
   "menu.pocketCopy": "Dateien kopieren ({n})",
   "menu.pocketEmpty": "Tasche leeren ({n})",
-  "settings.tab.claude": "Claude",
+  "settings.tab.extras": "Extras",
   "settings.stoneBarSection": "Leistentextur",
   "settings.screenCornersWhich": "Abgerundete Ecken",
   "settings.screenCorners.all": "Alle",

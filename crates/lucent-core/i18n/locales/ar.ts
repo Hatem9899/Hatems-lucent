@@ -958,7 +958,7 @@ export const ar: Dictionary = {
   "settings.filePocketEmptyHint": "بعد ما تفلت الملفات في أي مكان يفضى الجيب. لو طفيته تبقى الملفات عشان ترسلها لأكثر من شخص.",
   "menu.pocketCopy": "نسخ الملفات ({n})",
   "menu.pocketEmpty": "تفريغ الجيب ({n})",
-  "settings.tab.claude": "كلاود",
+  "settings.tab.extras": "إضافات",
   "settings.stoneBarSection": "نقشة الشريط",
   "settings.screenCornersWhich": "الزوايا المدوّرة",
   "settings.screenCorners.all": "الكل",

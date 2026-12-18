@@ -958,7 +958,7 @@ export const ru: Dictionary = {
   "settings.filePocketEmptyHint": "Когда файлы где-то отпущены, карман пуст. Если выключено, они остаются для повторной отправки.",
   "menu.pocketCopy": "Копировать файлы ({n})",
   "menu.pocketEmpty": "Опустошить карман ({n})",
-  "settings.tab.claude": "Claude",
+  "settings.tab.extras": "Дополнения",
   "settings.stoneBarSection": "Текстура панели",
   "settings.screenCornersWhich": "Скруглённые углы",
   "settings.screenCorners.all": "Все",

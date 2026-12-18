@@ -958,7 +958,7 @@ export const uk: Dictionary = {
   "settings.filePocketEmptyHint": "Коли файли десь відпущено, кишеня порожня. Якщо вимкнено, вони лишаються для повторного надсилання.",
   "menu.pocketCopy": "Копіювати файли ({n})",
   "menu.pocketEmpty": "Спорожнити кишеню ({n})",
-  "settings.tab.claude": "Claude",
+  "settings.tab.extras": "Додатки",
   "settings.stoneBarSection": "Текстура панелі",
   "settings.screenCornersWhich": "Заокруглені кути",
   "settings.screenCorners.all": "Усі",

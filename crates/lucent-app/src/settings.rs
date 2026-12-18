@@ -55,12 +55,13 @@ const DEBOUNCE: Duration = Duration::from_millis(300);
 pub const SUPPORT_URL: &str = "https://ko-fi.com/ayoubyone";
 /// This modified version. The folders, the exe and the registry keys keep the original's name: one replaces the other.
 pub const MOD_NAME: &str = "Hatem's Lucent";
-pub const ISSUES_URL: &str = "https://github.com/Ayoub-Yone/Lucent-Obsidian/issues/new";
+pub const MOD_URL: &str = "https://github.com/Hatem9899/hatems-lucent";
+pub const ISSUES_URL: &str = "https://github.com/Hatem9899/hatems-lucent/issues/new";
 pub const DISCORD_URL: &str = "https://discord.gg/y2U57CQ5CC";
 pub const GITHUB_URL: &str = "https://github.com/Ayoub-Yone/Lucent-Obsidian";
 /// Discord's own app icon (its installer's app.ico), an icon key like the tab icons.
 pub const DISCORD_ICON: &str = "settings:discord";
-const CREDITS_URL: &str = "https://github.com/Ayoub-Yone/Lucent-Obsidian/blob/main/CREDITS.md";
+const CREDITS_URL: &str = "https://github.com/Hatem9899/hatems-lucent/blob/main/CREDITS.md";
 const THANKS_URL: &str = "https://github.com/Ayoub-Yone/Lucent-Obsidian#thanks";
 /// GitHub users who reported bugs (the README's « Thanks » list).
 const BUG_REPORTERS: &[&str] = &["antocaffa", "Danat3", "danielc1304", "DejaVuDarren", "dxrksin", "F1nty-tech", "gethetheh", "IMMENSE-BUILDER", "Itsdawid14", "knmaomao", "Mete682", "mitoisgrowing", "ppholl", "SifouByte", "tideter", "TotallyNotSeif", "worldwide22", "xoteqh", "zoyadzaka"];
@@ -73,8 +74,8 @@ pub enum Tab {
     Music,
     /// Game mode and the performance switches that matter while playing.
     Gaming,
-    /// What this build adds to Lucent Obsidian (made with Claude): screen corners, the stone bar.
-    Claude,
+    /// What this build adds to Lucent Obsidian: screen corners, the stone bar.
+    Extras,
     Widgets,
     Modules,
     Calendar,
@@ -88,7 +89,7 @@ pub enum Tab {
 /// The sidebar (`NAV` in SettingsModal.tsx), the report tab replaced by About (version, updates, report, credits).
 const NAV: [(&str, &[Tab]); 5] = [
     ("settings.group.general", &[Tab::General]),
-    ("settings.group.appearance", &[Tab::Appearance, Tab::Claude, Tab::Music, Tab::Gaming]),
+    ("settings.group.appearance", &[Tab::Appearance, Tab::Extras, Tab::Music, Tab::Gaming]),
     ("settings.group.widgets", &[Tab::Widgets, Tab::Modules, Tab::Calendar]),
     ("settings.group.integrations", &[Tab::Accounts, Tab::Integrations]),
     ("settings.group.system", &[Tab::Automations, Tab::Advanced, Tab::About]),
@@ -102,7 +103,7 @@ const NAV_ICONS: [(Tab, &str, &[u8]); 13] = [
     (Tab::Music, "settings:music", include_bytes!("../assets/settings/music.png")),
     (Tab::Gaming, "settings:gaming", include_bytes!("../assets/settings/gaming.png")),
     // Drawn for this build, not from the render.
-    (Tab::Claude, "settings:claude", include_bytes!("../assets/settings/claude.png")),
+    (Tab::Extras, "settings:extras", include_bytes!("../assets/settings/extras.png")),
     (Tab::Widgets, "settings:widgets", include_bytes!("../assets/settings/widgets.png")),
     (Tab::Modules, "settings:modules", include_bytes!("../assets/settings/modules.png")),
     (Tab::Calendar, "settings:calendar", include_bytes!("../assets/settings/calendar.png")),
@@ -132,7 +133,7 @@ fn nav_tint(tab: Tab) -> [f32; 4] {
         Tab::Appearance => (0x2C, 0x2C, 0x2E),
         Tab::Music => (0xFA, 0x2D, 0x48),
         Tab::Gaming => (0x30, 0xB4, 0x50),
-        Tab::Claude => (0xD9, 0x77, 0x57),
+        Tab::Extras => (0xD9, 0x77, 0x57),
         Tab::Widgets => (0x0A, 0x84, 0xFF),
         Tab::Modules => (0xAF, 0x52, 0xDE),
         Tab::Calendar => (0xFF, 0x45, 0x3A),
@@ -153,7 +154,7 @@ impl Tab {
             "appearance" => Tab::Appearance,
             "music" | "musique" => Tab::Music,
             "gaming" | "jeu" => Tab::Gaming,
-            "claude" => Tab::Claude,
+            "extras" => Tab::Extras,
             "widgets" => Tab::Widgets,
             "modules" => Tab::Modules,
             "calendar" => Tab::Calendar,
@@ -174,7 +175,7 @@ pub fn tab_label(lang: Lang, tab: Tab) -> &'static str {
         Tab::Gaming => return lucent_core::i18n::bi(lang, "Mode gaming", "Gaming"),
         Tab::General => "settings.tab.general",
         Tab::Appearance => "settings.tab.appearance",
-        Tab::Claude => "settings.tab.claude",
+        Tab::Extras => "settings.tab.extras",
         Tab::Widgets => "settings.tab.widgets",
         Tab::Modules => "settings.tab.modules",
         Tab::Calendar => "settings.tab.calendar",
@@ -1275,7 +1276,7 @@ fn build() -> Table {
     );
 
     // ------------------------------------------------ Claude (what this build adds)
-    b.tab = Tab::Claude;
+    b.tab = Tab::Extras;
     // « Coins d'écran arrondis » (`corners.rs`): black rounded corners on every screen, off by default.
     b.sec(K("settings.screenCornersSection"), None);
     b.row(K("settings.screenCorners"), Some("settings.screenCornersHint"), toggle!(screen_corners));
@@ -1602,9 +1603,9 @@ fn build() -> Table {
     b.sec(Native(Text::DiagTitle), Some("report.snapshotHint"));
     b.row(Label::None, None, Ctl::Custom(Custom::Diagnostics));
     b.sec(Raw(MOD_NAME), None);
-    b.row(K("settings.modifiedBy"), Some("settings.modifiedByHint"), Ctl::Actions(&[(Raw("Lucent Obsidian"), Cmd::Url(GITHUB_URL))]));
-    b.sec(Raw("Lucent Obsidian"), None);
+    b.row(K("settings.modifiedBy"), Some("settings.modifiedByHint"), Ctl::Actions(&[(Raw("github.com/Hatem9899/hatems-lucent"), Cmd::Url(MOD_URL))]));
     b.row(K("report.title"), Some("report.rowHint"), Ctl::Actions(&[(K("report.open"), Cmd::Url(ISSUES_URL))]));
+    b.sec(Raw("Lucent Obsidian"), None);
     b.row(K("settings.supportLabel"), Some("settings.supportHint"), Ctl::Actions(&[(Raw("Ko-fi"), Cmd::Url(SUPPORT_URL))]));
     // The server holds every wallpaper seen in the Lucent video.
     b.row(Label::Discord, None, Ctl::Actions(&[(Raw("discord.gg/y2U57CQ5CC"), Cmd::Url(DISCORD_URL))]));
@@ -3389,11 +3390,11 @@ mod tests {
     }
 
     #[test]
-    fn the_claude_tab_holds_every_option_this_build_adds() {
+    fn the_extras_tab_holds_every_option_this_build_adds() {
         for r in &table().rows {
             if let Label::Key(k) = r.label {
                 if k.starts_with("settings.screenCorner") || k.starts_with("settings.filePocket") || k == "settings.stoneBar" {
-                    assert_eq!(r.tab, Tab::Claude, "{k}");
+                    assert_eq!(r.tab, Tab::Extras, "{k}");
                 }
             }
         }

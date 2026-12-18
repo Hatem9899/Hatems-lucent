@@ -958,7 +958,7 @@ export const fa: Dictionary = {
   "settings.filePocketEmptyHint": "پس از رها کردن فایل‌ها در جایی، جیب خالی می‌شود. اگر خاموش باشد، برای ارسال دوباره می‌مانند.",
   "menu.pocketCopy": "کپی فایل‌ها ({n})",
   "menu.pocketEmpty": "خالی کردن جیب ({n})",
-  "settings.tab.claude": "Claude",
+  "settings.tab.extras": "افزوده‌ها",
   "settings.stoneBarSection": "بافت نوار",
   "settings.screenCornersWhich": "گوشه‌های گرد",
   "settings.screenCorners.all": "همه",

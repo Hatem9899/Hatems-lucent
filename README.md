@@ -13,7 +13,7 @@ Based on Lucent Obsidian **3.0.21**. Everything the original does is still here:
 
 ## What this version adds
 
-Everything below is in **Settings › Claude**, and each feature has its own switch.
+Everything below is in **Settings › Extras**, and each feature has its own switch.
 
 ### A Start button that eats files
 
@@ -52,24 +52,22 @@ Off by default.
 
 ## Install
 
-1. Download the installer from this repository's **Releases** page.
+1. Download `HatemsLucent_<version>_x64-setup.exe` from the [latest release](https://github.com/Hatem9899/hatems-lucent/releases/latest).
 2. Run it. The app is not signed, so SmartScreen may warn you: click **More info**, then **Run anyway**.
 3. Press **Ctrl + Alt + Shift + R** at any time to get the Windows taskbar back.
 
 **It replaces the official Lucent Obsidian.** It keeps that name for its folder, its shortcut and its settings, so you can have one or the other, not both. Your settings, pinned apps and widgets are kept. To go back, run the official installer.
 
-> [!WARNING]
-> Do not use the update button inside the app for now. It still downloads the official version, which removes the features above. Get new versions from this repository instead.
-
 ## Good to know
 
 - Windows 10 or 11, 64-bit.
 - These additions were tested on one Windows 11 PC with one screen. If something is wrong on yours, please open an issue and say which Windows version and how many screens you have.
-- The additions send nothing over the network.
+- Updates: the app looks for new versions in this repository, not in the original one, and installs one only when you ask for it. Each update is checked against a SHA-256 hash and our own signature before it runs.
+- The additions themselves send nothing over the network.
 - Each release lists the SHA-256 hash of its installer. To compare:
 
 ```powershell
-Get-FileHash .\LucentObsidian_*_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\HatemsLucent_*_x64-setup.exe -Algorithm SHA256
 ```
 
 ## Build from source

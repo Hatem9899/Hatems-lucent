@@ -971,7 +971,7 @@ export const nl: Dictionary = {
   "settings.filePocketEmptyHint": "Zodra de bestanden ergens zijn neergezet, is de zak leeg. Uitgeschakeld blijven ze voor een volgende keer.",
   "menu.pocketCopy": "Bestanden kopiëren ({n})",
   "menu.pocketEmpty": "Zak legen ({n})",
-  "settings.tab.claude": "Claude",
+  "settings.tab.extras": "Extra's",
   "settings.stoneBarSection": "Balktextuur",
   "settings.screenCornersWhich": "Afgeronde hoeken",
   "settings.screenCorners.all": "Alle",

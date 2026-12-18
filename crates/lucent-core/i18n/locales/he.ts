@@ -941,7 +941,7 @@ export const he: Dictionary = {
   "settings.filePocketEmptyHint": "אחרי שהקבצים שוחררו במקום כלשהו, הכיס ריק. כשכבוי, הם נשארים לשליחה נוספת.",
   "menu.pocketCopy": "העתקת הקבצים ({n})",
   "menu.pocketEmpty": "ריקון הכיס ({n})",
-  "settings.tab.claude": "Claude",
+  "settings.tab.extras": "תוספות",
   "settings.stoneBarSection": "מרקם הסרגל",
   "settings.screenCornersWhich": "פינות מעוגלות",
   "settings.screenCorners.all": "הכול",
