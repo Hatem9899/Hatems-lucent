@@ -215,7 +215,8 @@ fn create_window() -> Option<HWND> {
         let hwnd = CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE,
             class,
-            w!("lucent appbar"),
+            // No title: screen sharing (browsers, Discord) lists every visible window that has one.
+            w!(""),
             WS_POPUP,
             -32000,
             -32000,

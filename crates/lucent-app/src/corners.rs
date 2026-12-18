@@ -19,7 +19,8 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GW_HWNDPREV, GetForegroundWindow, GetWindow, GetWindowRect, HWND_TOPMOST, IsWindowVisible, RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowExW, GW_HWNDPREV, GetForegroundWindow, GetWindow, GetWindowRect, GetWindowThreadProcessId, HWND_TOPMOST,
+    IsWindowVisible, PostMessageW, RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, WM_CLOSE,
     SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowDisplayAffinity, SetWindowPos, ShowWindow, ULW_ALPHA, UpdateLayeredWindow,
     WDA_EXCLUDEFROMCAPTURE, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
@@ -232,7 +233,28 @@ fn pixels(corner: Corner, size: u32) -> Vec<u8> {
 }
 
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    // A graceful `taskkill` may pick a corner (they are the topmost windows): the sentinel answers for the app.
+    if msg == WM_CLOSE {
+        close_app();
+        return LRESULT(0);
+    }
     unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
+}
+
+/// Pass a close request on to this process's sentinel, which restores the taskbar and quits.
+fn close_app() {
+    let mut prev: Option<HWND> = None;
+    unsafe {
+        while let Ok(hwnd) = FindWindowExW(None, prev, w!("LucentSentinelWindow"), None) {
+            prev = Some(hwnd);
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            if pid == std::process::id() {
+                let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+                return;
+            }
+        }
+    }
 }
 
 fn register_class() {
@@ -249,7 +271,8 @@ fn create(x: i32, y: i32, size: i32, corner: Corner, exclude: bool) -> Option<HW
     unsafe {
         let module = GetModuleHandleW(None).ok()?;
         let ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-        let hwnd = CreateWindowExW(ex, CLASS, w!("Lucent screen corner"), WS_POPUP, x, y, size, size, None, None, Some(module.into()), None).ok()?;
+        // No title: screen sharing (browsers, Discord) lists every visible window that has one.
+        let hwnd = CreateWindowExW(ex, CLASS, w!(""), WS_POPUP, x, y, size, size, None, None, Some(module.into()), None).ok()?;
         // Windows 10 2004+; older builds keep the corners capturable, which is only cosmetic.
         if exclude {
             let _ = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
@@ -401,6 +424,34 @@ mod tests {
         assert_eq!(chosen(&s), [Corner::TopRight]);
         s.screen_corners = false;
         assert!(chosen(&s).is_empty(), "the main switch wins");
+    }
+
+    /// Browsers and Discord offer every visible window that has a title when a window is shared.
+    #[test]
+    fn a_corner_is_not_offered_for_screen_sharing() {
+        use windows::Win32::UI::WindowsAndMessaging::GetWindowTextLengthW;
+        register_class();
+        let hwnd = create(0, 0, 8, Corner::TopLeft, true).expect("corner window");
+        let title = unsafe { GetWindowTextLengthW(hwnd) };
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+        assert_eq!(title, 0, "a title would list the corner among the windows to share");
+    }
+
+    #[test]
+    fn a_close_request_does_not_take_a_corner_away() {
+        use windows::Win32::UI::WindowsAndMessaging::{IsWindow, SendMessageW, WM_CLOSE};
+        register_class();
+        let hwnd = create(0, 0, 8, Corner::TopLeft, true).expect("corner window");
+        let alive = unsafe {
+            SendMessageW(hwnd, WM_CLOSE, None, None);
+            IsWindow(Some(hwnd)).as_bool()
+        };
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+        assert!(alive, "closing is the app's to answer, not one corner's");
     }
 
     #[test]

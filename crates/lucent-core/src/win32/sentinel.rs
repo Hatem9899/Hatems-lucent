@@ -299,7 +299,8 @@ pub fn start(callback: Callback) {
             let hwnd = match CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE,
                 class_name,
-                w!("lucent sentinel"),
+                // No title: screen sharing (browsers, Discord) lists every visible window that has one.
+                w!(""),
                 WS_POPUP,
                 -32000,
                 -32000,
