@@ -4237,6 +4237,7 @@ impl ApplicationHandler<UserEvent> for App {
                 self.watch.poke();
             }
             UserEvent::Shell(shell::Event::SearchHotkey) => self.on_search_hotkey(),
+            UserEvent::Shell(shell::Event::OpenedAgain) => self.open_settings(event_loop, None),
             UserEvent::Shell(shell::Event::DevicesChanged) => self.poller.refresh_if_wanted(widgets::Need::Usb),
             UserEvent::Shell(shell::Event::BrightnessChanged) => self.poller.refresh_if_wanted(widgets::Need::Brightness),
             UserEvent::Shell(shell::Event::WindowState) => {
@@ -5193,10 +5194,11 @@ fn main() {
             std::process::exit(2);
         }
     };
-    // A second launch leaves before touching anything.
+    // A second launch leaves before touching anything: the running copy shows its Settings.
     let _ = lucent_render::ERROR_LOG.set(|line| lucent_core::win32::exit_log(line));
     let Some(instance) = shell::single_instance() else {
         eprintln!("lucent-obsidian: already running");
+        shell::tell_running();
         return;
     };
     // WinGloss / WinGlass -> Lucent: copies the old data folder when %APPDATA%\lucent does not exist yet (Tauri parity,

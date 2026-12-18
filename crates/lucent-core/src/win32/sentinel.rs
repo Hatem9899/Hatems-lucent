@@ -47,6 +47,8 @@ pub const HOTKEY_SEARCH_ID: i32 = 0x4C53; // "LS"
 pub const HOTKEY_REPORT_ID: i32 = 0x4C52; // "LR"
 /// Apply the wanted appbars (`appbar::sync`) on this thread.
 const WM_APP_APPBARS: u32 = WM_APP + 0x30;
+/// Posted by a second launch: the user opened Lucent while it runs (`SentinelEvent::OpenedAgain`).
+pub const WM_APP_OPENED_AGAIN: u32 = WM_APP + 0x33;
 /// Register (wParam 1) or release (0) Alt+Space on this thread: a hotkey belongs to the thread of its window.
 const WM_APP_SEARCH_HOTKEY: u32 = WM_APP + 0x32;
 
@@ -72,6 +74,8 @@ pub enum SentinelEvent {
     BugReportHotkey,
     /// The PC woke from sleep or hibernation.
     Resumed,
+    /// Lucent was started while it runs.
+    OpenedAgain,
 }
 
 type Callback = Box<dyn Fn(SentinelEvent) + Send + Sync>;
@@ -154,6 +158,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
         }
         WM_HOTKEY if wparam.0 as i32 == HOTKEY_SEARCH_ID => {
             dispatch(SentinelEvent::SearchHotkey);
+            LRESULT(0)
+        }
+        WM_APP_OPENED_AGAIN => {
+            dispatch(SentinelEvent::OpenedAgain);
             LRESULT(0)
         }
         WM_APP_APPBARS => {
@@ -407,5 +415,22 @@ pub fn start(callback: Callback) {
         })
     {
         super::exit_log(&format!("[lucent] spawn sentinel thread failed: {err}"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_second_launch_reaches_the_running_copy() {
+        static SEEN: AtomicU32 = AtomicU32::new(0);
+        let _ = CALLBACK.set(Box::new(|e| {
+            if matches!(e, SentinelEvent::OpenedAgain) {
+                SEEN.fetch_add(1, Ordering::SeqCst);
+            }
+        }));
+        unsafe { wnd_proc(HWND::default(), WM_APP_OPENED_AGAIN, WPARAM(0), LPARAM(0)) };
+        assert_eq!(SEEN.load(Ordering::SeqCst), 1);
     }
 }

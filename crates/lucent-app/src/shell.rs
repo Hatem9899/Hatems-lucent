@@ -35,6 +35,8 @@ pub enum Event {
     Resumed,
     /// Opt-in Alt+Space hotkey (`searchHotkey`): toggle Lucent search on the cursor's screen.
     SearchHotkey,
+    /// The user opened Lucent (its shortcut) while it runs: show Settings, or nothing at all would seem to happen.
+    OpenedAgain,
     /// A volume arrived or left (`WM_DEVICECHANGE`): refresh the USB widget immediately when active.
     DevicesChanged,
     /// Laptop panel brightness changed outside Lucent (`PBT_POWERSETTINGCHANGE`): refresh brightness when active.
@@ -57,6 +59,24 @@ pub fn run_guardian() -> bool {
 /// One native dock per session: `None` when another lucent-obsidian holds the mutex (the caller exits quietly).
 pub fn single_instance() -> Option<SingleInstanceGuard> {
     guardian::acquire_single_instance(OPTIMIZED_MUTEX)
+}
+
+/// A second launch, before it leaves: the running copy opens its Settings, in front of the other windows.
+pub fn tell_running() {
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, FindWindowExW, GetWindowThreadProcessId, PostMessageW};
+    use windows::core::w;
+    let mut prev: Option<HWND> = None;
+    unsafe {
+        while let Ok(hwnd) = FindWindowExW(None, prev, w!("LucentSentinelWindow"), None) {
+            prev = Some(hwnd);
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            // This process was just started by the user, so it may hand the front over.
+            let _ = AllowSetForegroundWindow(pid);
+            let _ = PostMessageW(Some(hwnd), sentinel::WM_APP_OPENED_AGAIN, WPARAM(0), LPARAM(0));
+        }
+    }
 }
 
 /// `lucent-obsidian --quit`: close the copy that is running (the installer runs it before replacing the exe).
@@ -176,6 +196,7 @@ pub fn start_sentinel<E: From<Event> + 'static + Send + std::fmt::Debug>(proxy: 
                 Event::Resumed
             }
             SentinelEvent::SearchHotkey => Event::SearchHotkey,
+            SentinelEvent::OpenedAgain => Event::OpenedAgain,
             SentinelEvent::DevicesChanged => Event::DevicesChanged,
             SentinelEvent::BrightnessChanged(_) => Event::BrightnessChanged,
             _ => return,
