@@ -251,6 +251,8 @@ pub struct Settings {
     pub dock_snap: bool,
     pub floating_dock_anchor: Option<DockAnchor>,
     pub app_attention_flash: bool,
+    /// What the icon does then: « flash » or « bounce ».
+    pub app_attention_style: String,
     pub monitor: Option<String>,
     /// The screen was picked in Settings › Dock: the dock stays there instead of following the cursor to another
     /// screen's edge (auto-hide then reacts on that screen only). Off: it follows, as before.
@@ -318,6 +320,10 @@ pub struct Settings {
     pub sound_wave: bool,
     /// « Encoche dynamique »: a black notch at the top centre of the main screen (a widget dropped there joins it).
     pub dynamic_notch: bool,
+    /// Live glass on the notch over a borderless game too (off: it costs frames, and NVIDIA's recorder stops).
+    pub notch_game_glass: bool,
+    /// The notch's lock: it stays closed and clicks go through it.
+    pub notch_locked: bool,
     /// « Mode Legacy »: the original Lucent look (Segoe UI, clear liquid glass at its first settings, bulge, medium bar).
     pub legacy_mode: bool,
     /// The look Legacy mode replaced, JSON (font, theme, size, glass), put back when it is turned off.
@@ -345,6 +351,8 @@ pub struct Settings {
     /// « Afficher les paroles »: the floating player shows the current line of the synced lyrics (LRCLIB). Off by
     /// default: it sends the playing track to lrclib.net.
     pub show_lyrics: bool,
+    /// Where the dock media tile shows its line. Floating players keep their own layout.
+    pub lyrics_placement: String,
     /// « Effet de bulle »: the capsule swells under the cursor (shader droplet + icon room).
     pub glass_bulge: bool,
     /// App icons grow and make room under the cursor (macOS magnification). Off: they stay put, the bubble remains.
@@ -483,6 +491,7 @@ impl Default for Settings {
             dock_snap: true,
             floating_dock_anchor: None,
             app_attention_flash: false,
+            app_attention_style: "flash".into(),
             monitor: None,
             monitor_pinned: false,
             app_preview_controls: true,
@@ -518,6 +527,8 @@ impl Default for Settings {
             accent_controls: false,
             sound_wave: true,
             dynamic_notch: false,
+            notch_game_glass: false,
+            notch_locked: false,
             legacy_mode: false,
             legacy_backup: String::new(),
             app_icons: std::collections::BTreeMap::new(),
@@ -529,6 +540,7 @@ impl Default for Settings {
             music_ambiance: false,
             ambiance_cover: true,
             show_lyrics: false,
+            lyrics_placement: "dock".into(),
             glass_bulge: true,
             icon_magnify: true,
             dim_minimized: true,
@@ -727,8 +739,14 @@ impl Settings {
         if !valid_tray {
             settings.tray_icon_size = "medium".into();
         }
+        if settings.app_attention_style != "bounce" {
+            settings.app_attention_style = "flash".into();
+        }
         if !matches!(settings.auto_hide_style.as_str(), "fade" | "scale") {
             settings.auto_hide_style = "slide".into();
+        }
+        if settings.lyrics_placement != "outside" {
+            settings.lyrics_placement = "dock".into();
         }
         if !matches!(settings.position.as_str(), "top" | "left" | "right") {
             settings.position = "bottom".into();

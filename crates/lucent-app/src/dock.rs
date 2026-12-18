@@ -76,6 +76,11 @@ const VOL_SHOWN: f32 = 1.4;
 /// The app-name label's gap above the capsule (clears the magnified icon and the glass bulge).
 const LABEL_GAP: f32 = 12.0;
 const ATTENTION_HALF_PERIOD: Duration = Duration::from_millis(500);
+/// « Bounce »: a jump, a small hop and a pause (s), this many times, then the icon rests until the app asks again.
+const BOUNCE_JUMP: f32 = 0.42;
+const BOUNCE_HOP: f32 = 0.22;
+const BOUNCE_CYCLE: f32 = 1.2;
+const BOUNCES: f32 = 3.0;
 
 /// Text shaping for layout; `lucent_render::Text` in the app, a stub in tests.
 pub trait Measure {
@@ -513,6 +518,8 @@ pub struct Dock {
     window_y: f32,
     attention_apps: HashSet<String>,
     attention_phase: Option<(bool, Instant)>,
+    /// « Bounce »: when each app asking for attention started to jump.
+    attention_starts: HashMap<String, Instant>,
     /// A second command an action asked for (Â« Ã‰pingler au dock et au menu DÃ©marrer Â»).
     pub pending_cmd: Option<Command>,
     /// Widget side effects chosen in the dock's own menu (hidden icons, Start power): sent with the next frame.
@@ -686,6 +693,7 @@ impl Dock {
             window_y: 0.0,
             attention_apps: HashSet::new(),
             attention_phase: None,
+            attention_starts: HashMap::new(),
             pending_cmd: None,
             pending_acts: Vec::new(),
             fold: None,
@@ -1472,7 +1480,37 @@ impl Dock {
             return false;
         }
         self.attention_apps = apps;
+        // Each app has its own jumps: a new one does not start the others again.
+        self.attention_starts.retain(|id, _| self.attention_apps.contains(id));
         true
+    }
+
+    /// « Bounce »: how high (CSS px) each icon asking for attention is now, and when to draw again.
+    fn attention_lifts(&mut self, now: Instant, slots: &[(usize, f32, f32)]) -> (HashMap<String, f32>, Option<f32>) {
+        let (mut lifts, mut wake) = (HashMap::new(), None::<f32>);
+        if !self.settings.app_attention_flash || self.attention_apps.is_empty() || self.slide_target != 0.0 {
+            return (lifts, None);
+        }
+        let height = self.size.icon * 0.42;
+        let arc = |u: f32| 4.0 * u * (1.0 - u);
+        for app in slots.iter().filter_map(|&(i, _, _)| self.apps.get(i)).filter(|a| self.attention_apps.contains(&a.id)) {
+            let start = *self.attention_starts.entry(app.id.clone()).or_insert(now);
+            let elapsed = now.saturating_duration_since(start).as_secs_f32();
+            if elapsed >= BOUNCE_CYCLE * BOUNCES {
+                continue;
+            }
+            let t = elapsed % BOUNCE_CYCLE;
+            let (lift, next) = if t < BOUNCE_JUMP {
+                (height * arc(t / BOUNCE_JUMP), 1.0 / 60.0)
+            } else if t < BOUNCE_JUMP + BOUNCE_HOP {
+                (height * 0.28 * arc((t - BOUNCE_JUMP) / BOUNCE_HOP), 1.0 / 60.0)
+            } else {
+                (0.0, BOUNCE_CYCLE - t)
+            };
+            lifts.insert(app.id.clone(), lift);
+            wake = Some(wake.map_or(next, |w| w.min(next)));
+        }
+        (lifts, wake)
     }
 
     fn attention_frame(&mut self, now: Instant, slots: &[(usize, f32, f32)]) -> (f32, Option<f32>) {
@@ -1978,7 +2016,15 @@ impl Dock {
         let (cx, cy) = (self.cursor.0 - pill[0], self.cursor.1 - pill[1]);
         let over = in_capsule(pill, self.radius(), self.cursor);
         let slots: Vec<(usize, f32, f32)> = self.layout.slots();
-        let (attention_opacity, attention_wake) = self.attention_frame(Instant::now(), &slots);
+        // With Windows' animation effects off, « bounce » flashes instead of moving.
+        let bounce = self.settings.app_attention_style == "bounce" && !crate::motion::reduced();
+        let (attention_lifts, attention_opacity, attention_wake) = if bounce {
+            let (lifts, wake) = self.attention_lifts(Instant::now(), &slots);
+            (lifts, 1.0, wake)
+        } else {
+            let (opacity, wake) = self.attention_frame(Instant::now(), &slots);
+            (HashMap::new(), opacity, wake)
+        };
         let strip: Vec<(f32, f32)> = slots.iter().map(|&(i, _, w)| (pill[2] / 2.0 + self.pos.get(&self.key(Node::App(i))).copied().unwrap_or(0.0) - w / 2.0, w)).collect();
         let bulge = if self.settings.glass_bulge { magnify::GLASS_BULGE } else { 0.0 };
         let cap = magnify::max_icon_scale(self.size.height / 2.0, self.size.icon / 2.0, 0.0, self.size.height, bulge, magnify::MAG_LIFT);
@@ -2115,10 +2161,10 @@ impl Dock {
             Some((x, w)) => {
                 let pill = self.pill();
                 let (r, from) = ([x, pill[1] - 200.0, w, pill[3] + 400.0], (p.quads.len(), p.texts.len()));
-                p.clipped(r, |p| self.paint_apps(p, m, &slots, hovered.as_ref(), attention_opacity));
+                p.clipped(r, |p| self.paint_apps(p, m, &slots, hovered.as_ref(), attention_opacity, &attention_lifts));
                 p.fade_ends(m, from, r, self.fades(0));
             }
-            None => self.paint_apps(&mut p, m, &slots, hovered.as_ref(), attention_opacity),
+            None => self.paint_apps(&mut p, m, &slots, hovered.as_ref(), attention_opacity, &attention_lifts),
         }
         self.paint_end(&mut p, m, hovered.as_ref());
         // Widget tiles: their slot, the card height centred in the capsule.
@@ -2169,9 +2215,10 @@ impl Dock {
             fades: self.fades(1),
             widgets: self.widget_scroll_ids.clone(),
         });
-        let mut wf = widgets::Frame { painter: &mut p, acts: Vec::new(), moving: false, wake: None };
+        let mut wf = widgets::Frame { painter: &mut p, lyric: None, acts: Vec::new(), moving: false, wake: None };
         // Flyouts paint over opaque dark `menu` surfaces, so the bar's own ink stays on the bar only.
         self.widgets.paint(&mut wf, &parts, base_theme, m, &tiles, self.window, dt);
+        let lyric = wf.lyric;
         let (mut acts, wmoving, wwake) = (wf.acts, wf.moving, wf.wake);
         // A widget asked for the glass menu (a hidden icon's right click, Start's power button): opened at the cursor.
         if let Some(req) = acts.iter().position(|a| matches!(a, Act::TrayMenu(..) | Act::PowerMenu)).map(|i| acts.remove(i)) {
@@ -2196,6 +2243,12 @@ impl Dock {
         // Tooltips, previews and context menus sit on `menu` cards: `base_theme`, without the bar's own ink.
         let (mut quads, mut texts) = (std::mem::take(&mut p.quads), std::mem::take(&mut p.texts));
         let bar_theme = std::mem::replace(&mut self.theme, base_theme.clone());
+        if let Some((center, line)) = lyric
+            && calm && !self.tray_dragging() && self.menu.is_none() && self.preview.is_none()
+            && self.widgets.flyout.is_none() && self.label < 0.003
+        {
+            self.paint_lyric(&mut p, m, center, &line);
+        }
         if !self.tray_dragging() { self.paint_label(&mut p, m, &slots); }
         self.paint_preview(&mut p, m);
         self.paint_menu(&mut p, m);
@@ -2350,7 +2403,7 @@ impl Dock {
         }
     }
 
-    fn paint_apps(&self, p: &mut Painter, m: &mut dyn Measure, slots: &[(usize, f32, f32)], hovered: Option<&Key>, attention_opacity: f32) {
+    fn paint_apps(&self, p: &mut Painter, m: &mut dyn Measure, slots: &[(usize, f32, f32)], hovered: Option<&Key>, attention_opacity: f32, attention_lifts: &HashMap<String, f32>) {
         let t = &self.theme;
         let pill = self.pill();
         let pill_cy = pill[1] + pill[3] / 2.0;
@@ -2369,7 +2422,9 @@ impl Dock {
                 quads.push(Quad::new(r[0], r[1], r[2], r[3], t.card_hover).radius(12.0).scaled(press).opacity(a));
             }
             let size = self.size.icon * mo.scale * press;
-            let (icx, icy) = (r[0] + r[2] / 2.0, if self.top() { pill_cy - mo.lift } else { pill_cy + mo.lift });
+            // `lift` is negative away from the screen edge; a jump adds to it.
+            let lift = mo.lift - attention_lifts.get(&app.id).copied().unwrap_or(0.0);
+            let (icx, icy) = (r[0] + r[2] / 2.0, if self.top() { pill_cy - lift } else { pill_cy + lift });
             let all_min = !app.windows.is_empty() && app.windows.iter().all(|w| w.is_minimized);
             let glyph_alpha = if self.attention_apps.contains(&app.id) { a * attention_opacity } else { a };
             let icon = Quad::new(icx - size / 2.0, icy - size / 2.0, size, size, [0.0; 4]).opacity(glyph_alpha * if all_min && self.settings.dim_minimized { self.settings.minimized_opacity as f32 } else { 1.0 });
@@ -2442,6 +2497,23 @@ impl Dock {
         let size = (side * 0.42).max(10.0);
         let tw = m.measure(&label, TextStyle { size: size * p.s, weight: 700, icons: false })[0] / p.s;
         p.text(m, &label, size, 700, false, cx - tw / 2.0, cy, false, [1.0, 1.0, 1.0, a]);
+    }
+
+    // A non-interactive caption in the existing tooltip space. No extra window or hit area.
+    fn paint_lyric(&self, p: &mut Painter, m: &mut dyn Measure, center: f32, line: &str) {
+        let font = self.size.font.clamp(12.0, 18.0);
+        let style = TextStyle { size: font * p.s, weight: 600, icons: false };
+        let [tw, th] = m.measure(line, style);
+        let w = (tw / p.s + 24.0).min(540.0).min(self.window.0 - 8.0);
+        let h = th / p.s + 10.0;
+        if w <= 24.0 { return; }
+        let x = (center - w / 2.0).clamp(4.0, (self.window.0 - w - 4.0).max(4.0));
+        let pill = self.pill();
+        let y = if self.top() { pill[1] + pill[3] + LABEL_GAP } else { pill[1] - LABEL_GAP - h };
+        if y < 0.0 || y + h > self.window.1 { return; }
+        let t = &self.theme;
+        p.quad(Quad::new(x, y, w, h, t.menu).radius(h / 2.0).border(1.0, t.border));
+        p.label(m, line, font, 600, x + 12.0, w - 24.0, y + h / 2.0, crate::ui::paint::Align::Center, t.text);
     }
 
     fn paint_label(&self, p: &mut Painter, m: &mut dyn Measure, slots: &[(usize, f32, f32)]) {
@@ -2582,7 +2654,7 @@ impl Dock {
             }
             let lx = menu::LABEL_X - menu::ROW_INSET;
             let (x, align) = if rtl { (r[0] + 10.0, crate::ui::paint::Align::End) } else { (r[0] + lx, crate::ui::paint::Align::Start) };
-            p.label(m, title.label, MENU_FONT + 1.0, 600, x, r[2] - lx - 10.0, cy, align, t.text);
+            p.label(m, &title.label, MENU_FONT + 1.0, 600, x, r[2] - lx - 10.0, cy, align, t.text);
         }
         for s in &menu.seps {
             p.quad(Quad::new(s[0], s[1], s[2], s[3], t.track));
@@ -2625,9 +2697,9 @@ impl Dock {
             }
             let lx = menu::LABEL_X - menu::ROW_INSET;
             if rtl {
-                p.text(m, e.label, MENU_FONT, 400, false, r[0] + r[2] - lx, cy, true, color);
+                p.text(m, &e.label, MENU_FONT, 400, false, r[0] + r[2] - lx, cy, true, color);
             } else {
-                p.text(m, e.label, MENU_FONT, 400, false, r[0] + lx, cy, false, color);
+                p.text(m, &e.label, MENU_FONT, 400, false, r[0] + lx, cy, false, color);
             }
         }
     }
@@ -3118,11 +3190,10 @@ impl Dock {
                         Target::App(id) => self.apps.iter().find(|a| &a.id == id).map(|a| a.name.clone()).unwrap_or_default(),
                         _ => String::new(),
                     };
-                    // shortcut: the confirm label is leaked (a few bytes per confirmation); give Entry an owned label if menus grow dynamic text.
-                    let label: &'static str = Box::leak(lucent_core::i18n::ui_fill(self.lang, "apps.uninstallConfirm", &[("name", &name)]).into_boxed_str());
+                    let label = lucent_core::i18n::ui_fill(self.lang, "apps.uninstallConfirm", &[("name", &name)]);
                     if let Some(m) = self.menu.as_mut() {
                         m.entries[row].action = menu::Action::UninstallConfirm;
-                        m.entries[row].label = label;
+                        m.entries[row].label = label.into();
                     }
                     return None;
                 }
@@ -3131,14 +3202,14 @@ impl Dock {
                     let label = Self::confirm_label(self.lang, action);
                     if let Some(m) = self.menu.as_mut() {
                         m.entries[row].action = if action == Action::Restart { Action::RestartConfirm } else { Action::ShutdownConfirm };
-                        m.entries[row].label = label;
+                        m.entries[row].label = label.into();
                     }
                     return None;
                 }
                 if action == Action::Tools {
                     let entries = menu::tool_entries(self.lang);
                     let style = TextStyle { size: MENU_FONT * s, weight: 400, icons: false };
-                    let label_w = entries.iter().map(|e| m.measure(e.label, style)[0] / s).fold(0.0, f32::max);
+                    let label_w = entries.iter().map(|e| m.measure(&e.label, style)[0] / s).fold(0.0, f32::max);
                     let at = menu.anchor();
                     self.menu = Some(Menu::placed(target, entries, label_w, at, self.window, self.rtl(), self.top(), None));
                     return None;
@@ -3222,6 +3293,11 @@ impl Dock {
         } else {
             self.toggle_start()
         }
+    }
+
+    /// A right-click menu is open (not a flyout).
+    pub fn context_menu_open(&self) -> bool {
+        self.menu.is_some()
     }
 
     /// Escape, or a click in another window.
@@ -3317,7 +3393,7 @@ impl Dock {
     /// The glass menu for a widget's own popup (`Act::TrayMenu`, `Act::PowerMenu`), at the cursor, over its flyout.
     fn open_popup(&mut self, req: Act, m: &mut dyn Measure, s: f32) {
         let ui = |key: &'static str| i18n::ui(self.lang, key);
-        let e = |action: Action, label: &'static str, sep: bool| menu::Entry { action, label, icon: ' ', enabled: true, separator_before: sep };
+        let e = |action: Action, label: &'static str, sep: bool| menu::Entry { action, label: label.into(), icon: ' ', enabled: true, separator_before: sep };
         let (target, entries, extra) = match req {
             Act::TrayMenu(id, pin, pinned, has_menu) => {
                 let pinned = pinned || self.tray_on_strip(&id);
@@ -3343,7 +3419,7 @@ impl Dock {
         };
         self.close_preview();
         let style = TextStyle { size: MENU_FONT * s, weight: 400, icons: false };
-        let label_w = entries.iter().map(|e| e.label).chain(extra).map(|l| m.measure(l, style)[0] / s).fold(0.0, f32::max);
+        let label_w = entries.iter().map(|e| e.label.as_ref()).chain(extra).map(|l| m.measure(l, style)[0] / s).fold(0.0, f32::max);
         self.menu = Some(Menu::placed(target, entries, label_w, self.cursor, self.window, self.rtl(), self.top(), None));
     }
 
@@ -3351,7 +3427,7 @@ impl Dock {
     fn confirm_label(lang: Lang, action: Action) -> &'static str {
         let full = i18n::ui(lang, if action == Action::Restart { "sysmenu.confirmRestart" } else { "sysmenu.confirmShutdown" });
         match full.find(['?', '？', '؟']) {
-            Some(i) => menu::intern(full[..i + full[i..].chars().next().map_or(1, char::len_utf8)].to_string()),
+            Some(i) => &full[..i + full[i..].chars().next().map_or(1, char::len_utf8)],
             None => full,
         }
     }
@@ -3370,9 +3446,9 @@ impl Dock {
                 let mut e = menu::app_entries_with(self.lang, app.windows.len(), app.launch_path.is_some(), Self::shell_target(app).is_some_and(|t| widgets::has_location(&t)), app.pinned_path.is_some(), in_start);
                 let at = e.iter().position(|x| x.action == menu::Action::Uninstall).unwrap_or(e.len());
                 let custom = self.settings.app_icons.contains_key(&app.id);
-                let mut icons = vec![menu::Entry { action: menu::Action::AppIcon, label: lucent_core::i18n::bi(self.lang, "Changer l'icône…", "Change icon…"), icon: '\u{EB9F}', enabled: true, separator_before: true }];
+                let mut icons = vec![menu::Entry { action: menu::Action::AppIcon, label: lucent_core::i18n::bi(self.lang, "Changer l'icône…", "Change icon…").into(), icon: '\u{EB9F}', enabled: true, separator_before: true }];
                 if custom {
-                    icons.push(menu::Entry { action: menu::Action::AppIconReset, label: lucent_core::i18n::bi(self.lang, "Icône d'origine", "Original icon"), icon: '\u{E7A7}', enabled: true, separator_before: false });
+                    icons.push(menu::Entry { action: menu::Action::AppIconReset, label: lucent_core::i18n::bi(self.lang, "Icône d'origine", "Original icon").into(), icon: '\u{E7A7}', enabled: true, separator_before: false });
                 }
                 e.splice(at..at, icons);
                 (Target::App(app.id.clone()), e)
@@ -3380,7 +3456,7 @@ impl Dock {
             (None, Some(Key::Widget(k))) => {
                 let name = self.widgets.items.get(*k).map_or("", |it| crate::picker::widget_name(self.lang, &it.widget));
                 let frame = self.widgets.items.get(*k).filter(|it| it.widget == "media-frame").map(|it| widgets::frame_file(&self.widgets.data, &it.instance).is_some());
-                (Target::Widget(*k), menu::widget_entries(self.lang, menu::intern(i18n::ui_fill(self.lang, "menu.removeWidget", &[("name", name)])), frame, self.settings.lock_widgets, self.widgets.items.get(*k).is_some_and(|it| widgets::has_options(&it.widget))))
+                (Target::Widget(*k), menu::widget_entries(self.lang, i18n::ui_fill(self.lang, "menu.removeWidget", &[("name", name)]), frame, self.settings.lock_widgets, self.widgets.items.get(*k).is_some_and(|it| widgets::has_options(&it.widget))))
             }
             (None, Some(Key::Start)) => {
                 let mut e = menu::start_entries(self.lang, self.settings.start_button_image_path.is_some() || self.settings.start_button_windows_logo);
@@ -3402,8 +3478,8 @@ impl Dock {
             }
         }
         let style = TextStyle { size: MENU_FONT * s, weight: 400, icons: false };
-        let label_w = entries.iter().map(|e| m.measure(e.label, style)[0] / s).fold(0.0, f32::max);
-        let title = app.map(|a| menu::Title { label: menu::intern(a.name.clone()), icon_key: a.icon_key.clone() });
+        let label_w = entries.iter().map(|e| m.measure(&e.label, style)[0] / s).fold(0.0, f32::max);
+        let title = app.map(|a| menu::Title { label: a.name.clone(), icon_key: a.icon_key.clone() });
         self.menu = Some(Menu::placed(target, entries, label_w, at, self.window, self.rtl(), self.top(), title));
     }
 
@@ -3416,7 +3492,7 @@ impl Dock {
     /// properties), drawn in Lucent's style, plus the close row and the pin.
     fn open_shell_menu(&mut self, id: &str, at: (f32, f32), m: &mut dyn Measure, s: f32) {
         let Some(app) = self.apps.iter().find(|a| a.id == id) else { return };
-        let title = menu::Title { label: menu::intern(app.name.clone()), icon_key: app.icon_key.clone() };
+        let title = menu::Title { label: app.name.clone(), icon_key: app.icon_key.clone() };
         let target = Target::App(app.id.clone());
         let has_target = app.launch_path.is_some() || app.exe_path.is_some();
         // The rows that work on a file need one: a web app's Start entry is `shell:AppsFolder\<AUMID>`.
@@ -3424,8 +3500,8 @@ impl Dock {
         let entries = menu::shell_entries(self.lang, app.windows.len(), has_target, on_disk, app.pinned_path.is_some());
         let style = TextStyle { size: MENU_FONT * s, weight: 400, icons: false };
         // The header may be wider than any row: the panel sizes itself to the wider of the two.
-        let head_w = m.measure(title.label, TextStyle { size: MENU_FONT * s + 4.0, weight: 600, icons: false })[0] / s + menu::LABEL_X;
-        let label_w = entries.iter().map(|e| m.measure(e.label, style)[0] / s).fold(head_w, f32::max);
+        let head_w = m.measure(&title.label, TextStyle { size: MENU_FONT * s + 4.0, weight: 600, icons: false })[0] / s + menu::LABEL_X;
+        let label_w = entries.iter().map(|e| m.measure(&e.label, style)[0] / s).fold(head_w, f32::max);
         self.close_preview();
         self.menu = Some(Menu::placed(target, entries, label_w, at, self.window, self.rtl(), self.top(), Some(title)));
     }
@@ -3455,14 +3531,14 @@ impl Dock {
         }
         if self.top() {
             entries[0].separator_before = true;
-            entries.splice(0..0, menu.entries.iter().copied());
+            entries.splice(0..0, menu.entries.iter().cloned());
         } else {
             let first = entries.len();
-            entries.extend(menu.entries.iter().copied());
+            entries.extend(menu.entries.iter().cloned());
             entries[first].separator_before = true;
         }
         let style = TextStyle { size: MENU_FONT * s, weight: 400, icons: false };
-        let label_w = entries.iter().map(|e| m.measure(e.label, style)[0] / s).fold(0.0, f32::max);
+        let label_w = entries.iter().map(|e| m.measure(&e.label, style)[0] / s).fold(0.0, f32::max);
         let (target, at, title) = (menu.target.clone(), menu.anchor(), menu.title.clone());
         self.jump = items;
         self.menu = Some(Menu::placed(target, entries, label_w, at, self.window, self.rtl(), self.top(), title));
@@ -3861,6 +3937,80 @@ mod tests {
     }
 
     #[test]
+    fn a_press_on_a_playback_button_never_seeks_too() {
+        // A short bar: the buttons reach down into the seek bar's hit area.
+        for lang in [Lang::En, Lang::Ar] {
+            let mut d = dock(lang);
+            d.apply_settings(Settings { size: "xs".into(), ..d.settings.clone() }, lang);
+            d.set_layout(vec![Item { instance: "song".into(), widget: "media".into(), span: Span::Two }]);
+            d.widgets.data.apply("media:state", serde_json::json!({
+                "available":true, "artist":"Artist", "title":"Title", "status":"Paused", "canSeek":true,
+                "canNext":true, "canPrevious":true, "durationMs":10000, "positionMs":1500
+            }));
+            for _ in 0..5 { d.frame(1.0, &mut Fixed, 1.0); }
+            let pill = d.frame(1.0, &mut Fixed, 1.0).pill;
+            let (mut next, mut seek, mut both) = (0, 0, 0);
+            for x in (0..pill[2] as i32).step_by(3) {
+                for y in 0..pill[3] as i32 {
+                    let p = (pill[0] + x as f32 + 0.5, pill[1] + y as f32 + 0.5);
+                    d.pointer_move(p);
+                    d.pointer_down(Button::Left, p, None);
+                    let mut acts = d.frame(0.016, &mut Fixed, 1.0).acts;
+                    d.pointer_up(Button::Left, p, &mut Fixed, 1.0);
+                    acts.extend(d.frame(0.016, &mut Fixed, 1.0).acts);
+                    let n = acts.iter().any(|a| matches!(a, Act::Media(_)));
+                    let s = acts.iter().any(|a| matches!(a, Act::Seek(_)));
+                    (next, seek, both) = (next + n as u32, seek + s as u32, both + (n && s) as u32);
+                    d.dismiss();
+                }
+            }
+            assert!(next > 0 && seek > 0, "both still work: {next} {seek}");
+            assert_eq!(both, 0, "one press, one command");
+        }
+    }
+
+    #[test]
+    fn outside_lyrics_use_one_line_on_the_free_side_and_never_show_a_stale_track() {
+        assert_eq!(Settings::parse(r#"{"showLyrics":true}"#).0.lyrics_placement, "dock");
+        for (edge, lang) in [("bottom", Lang::En), ("top", Lang::Ar)] {
+            let mut d = dock(lang);
+            d.apply_settings(Settings { position: edge.into(), show_lyrics: true, lyrics_placement: "outside".into(), ..d.settings.clone() }, lang);
+            d.set_layout(vec![Item { instance: "song".into(), widget: "media".into(), span: Span::Two }]);
+            d.widgets.data.apply("media:state", serde_json::json!({
+                "available":true, "artist":"Artist", "title":"Title", "status":"Playing",
+                "durationMs":10000, "positionMs":1500
+            }));
+            let key = widgets::act::lyrics_key("Artist", "Title");
+            d.widgets.data.apply("lyrics", serde_json::json!({"key":key, "lines":[[1000,"Current"],[3000,"Next"]]}));
+            for _ in 0..5 { d.frame(1.0, &mut Fixed, 1.0); }
+            let frame = d.frame(1.0, &mut Fixed, 1.0);
+            let lines: Vec<_> = frame.texts.iter().filter(|t| t.text == "Current").collect();
+            assert_eq!(lines.len(), 1);
+            let y = lines[0].y;
+            assert!(y > 0.0 && y < d.window.1);
+            assert!(if edge == "top" { y > frame.pill[1] + frame.pill[3] } else { y < frame.pill[1] });
+            assert!(frame.texts.iter().any(|t| t.text == "Artist"));
+            d.open_menu(None, (450.0, 60.0), &mut Fixed, 1.0);
+            assert!(!d.frame(1.0, &mut Fixed, 1.0).texts.iter().any(|t| t.text == "Current"));
+            d.menu = None;
+            d.settings.lyrics_placement = "dock".into();
+            let inline = d.frame(1.0, &mut Fixed, 1.0);
+            assert!(inline.texts.iter().any(|t| t.text == "Current" && t.y >= inline.pill[1] && t.y < inline.pill[1] + inline.pill[3]));
+            d.settings.lyrics_placement = "outside".into();
+            d.widgets.data.apply("media:state", serde_json::json!({
+                "available":true, "artist":"Artist", "title":"Title", "status":"Paused",
+                "durationMs":10000, "positionMs":3500
+            }));
+            assert!(d.frame(1.0, &mut Fixed, 1.0).texts.iter().any(|t| t.text == "Next"));
+            d.settings.show_lyrics = false;
+            assert!(!d.frame(1.0, &mut Fixed, 1.0).texts.iter().any(|t| t.text == "Next"));
+            d.settings.show_lyrics = true;
+            d.widgets.data.apply("lyrics", serde_json::json!({"key":"old", "lines":[[0,"Old"]]}));
+            assert!(!d.frame(1.0, &mut Fixed, 1.0).texts.iter().any(|t| t.text == "Old"));
+        }
+    }
+
+    #[test]
     fn the_music_wave_follows_its_slider_and_stays_in_the_window() {
         // A loud beat: four times the crest from 50 % to 200 %, where every setting used to level off at 18 px.
         assert!((wave_height(2.0, 2.0) / wave_height(2.0, 0.5) - 4.0).abs() < 1e-3);
@@ -3948,7 +4098,7 @@ mod tests {
             [Action::Open, Action::Reveal, Action::RunAsAdmin, Action::CopyPath, Action::Properties, Action::Close, Action::Unpin],
             "the shell's rows, in the shell's order, plus the pin"
         );
-        assert_eq!(menu.title.as_ref().map(|t| t.label), Some("B"), "the app's own name heads it");
+        assert_eq!(menu.title.as_ref().map(|t| t.label.as_str()), Some("B"), "the app's own name heads it");
         // « File location » runs the shell's reveal on what Open launches.
         let row = menu.rows[1];
         let at = (row[0] + row[2] / 2.0, row[1] + row[3] / 2.0);
@@ -4018,6 +4168,29 @@ mod tests {
         assert_eq!(anchor_fraction(0.0, 10.0, 200.0, 250.0), 0.5);
         assert_eq!(anchored_position(650.0, 250.0, 1.0), 400.0);
         assert_eq!(anchored_position(200.0, 250.0, 1.0), 0.0);
+    }
+
+    #[test]
+    fn a_bouncing_icon_jumps_three_times_then_rests() {
+        let mut d = dock(Lang::En);
+        d.settings.app_attention_flash = true;
+        let slots = d.layout.slots();
+        let now = Instant::now();
+        let at = |s: f32| now + Duration::from_secs_f32(s);
+        d.set_attention_apps(HashSet::from(["a".to_string()]));
+        assert_eq!(d.attention_lifts(now, &slots).0["a"], 0.0);
+        assert!(d.attention_lifts(at(BOUNCE_JUMP / 2.0), &slots).0["a"] > d.size.icon * 0.4);
+        let (lifts, wake) = d.attention_lifts(at(1.0), &slots);
+        assert_eq!(lifts["a"], 0.0);
+        assert!(wake.is_some_and(|w| w > 0.1), "nothing is drawn during the pause");
+        let (lifts, wake) = d.attention_lifts(at(BOUNCE_CYCLE * BOUNCES + 0.1), &slots);
+        assert!(lifts.is_empty() && wake.is_none(), "at rest, though the app still asks");
+        // Another app asking does not start this one again; asking anew does.
+        d.set_attention_apps(HashSet::from(["a".to_string(), "absent".to_string()]));
+        assert!(d.attention_lifts(at(5.0), &slots).0.is_empty());
+        d.set_attention_apps(HashSet::new());
+        d.set_attention_apps(HashSet::from(["a".to_string()]));
+        assert!(d.attention_lifts(at(6.0), &slots).1.is_some());
     }
 
     #[test]
@@ -4357,7 +4530,8 @@ mod tests {
         d.frame(0.016, &mut Fixed, 1.0);
         d.set_window(1920.0, d.window_height());
         let menu = d.menu.clone().unwrap();
-        let labels: Vec<&str> = menu.entries.iter().map(|e| e.label).collect();
+        let labels: Vec<&str> = menu.entries.iter().map(|e| e.label.as_ref()).collect();
+        assert!(matches!(menu.entries[1].label, std::borrow::Cow::Owned(_)));
         assert_eq!(labels[..10], ["Most visited", "Page 0", "Page 1", "Page 2", "Page 3", "Page 4", "Recent files", "notes.txt", "New window", "Private"]);
         assert_eq!(menu.entries.len(), before.entries.len() + 10);
         assert!(menu.rect[1] >= 8.0, "the whole list fits");

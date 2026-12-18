@@ -1046,6 +1046,14 @@ fn build() -> Table {
     b.row(K("settings.desktopDoubleClickIcons"), None, toggle!(desktop_double_click_icons));
     b.row(K("settings.dockSnap"), None, toggle!(dock_snap));
     b.row(K("settings.appAttentionFlash"), None, toggle!(app_attention_flash));
+    b.row(
+        K("settings.attentionStyle"),
+        None,
+        seg(&["flash", "bounce"], |s| s.app_attention_style.clone(), |s, v| s.app_attention_style = v.into(), |l, v| {
+            tr(l, if v == "bounce" { "settings.attentionBounce" } else { "settings.attentionFlash" }).into()
+        }),
+    )
+    .show = |s| s.app_attention_flash;
     b.row(K("settings.desktopOnly"), Some("settings.desktopOnlyHint"), toggle!(desktop_only));
     b.row(
         K("settings.windowOverlap"),
@@ -1299,6 +1307,14 @@ fn build() -> Table {
     b.row(K("settings.ambianceCover"), Some("settings.ambianceCoverHint"), toggle!(ambiance_cover));
     b.row(K("settings.perMonitorMedia"), Some("settings.perMonitorMediaHint"), toggle!(per_monitor_media));
     b.row(K("settings.showLyrics"), Some("settings.showLyricsHint"), toggle!(show_lyrics));
+    b.row(
+        K("settings.lyricsPlacement"),
+        None,
+        seg(&["dock", "outside"], |s| s.lyrics_placement.clone(), |s, v| s.lyrics_placement = v.into(), |l, v| {
+            tr(l, if v == "dock" { "settings.lyricsInDock" } else { "settings.lyricsOutside" }).into()
+        }),
+    )
+    .show = |s| s.show_lyrics;
     b.row(K("settings.accentControls"), None, toggle!(accent_controls));
     b.row(K("settings.volumeStep"), None, Ctl::Slider { get: |s| s.volume_step, set: |s, v| s.volume_step = v, min: 1.0, max: 20.0, step: 1.0, fmt: |_, v| format!("{} %", v.round()) });
 
@@ -1318,6 +1334,8 @@ fn build() -> Table {
     b.row(K("settings.lockWidgets"), Some("settings.lockWidgetsHint"), toggle!(lock_widgets));
     b.row(K("settings.lockBarSize"), Some("settings.lockBarSizeHint"), toggle!(lock_bar_size));
     b.row(K("settings.dynamicNotch"), Some("settings.dynamicNotchHint"), toggle!(dynamic_notch));
+    b.row(Label::Bi("Verrouiller l'encoche (seul son cadenas reste cliquable)", "Lock the notch (only its padlock stays clickable)"), None, toggle!(notch_locked)).show = |s| s.dynamic_notch;
+    b.row(Label::Bi("Encoche en verre dans les jeux", "Glass notch over games"), None, toggle!(notch_game_glass)).show = |s| s.dynamic_notch && matches!(s.theme.as_str(), "liquid-glass" | "matte-glass");
     b.row(K("settings.appsScope"), Some("settings.appsScopeHint"), seg(&["all", "monitor"], |s| s.apps_scope.clone(), |s, v| s.apps_scope = v.into(), |l, v| dk(l, &format!("settings.appsScope.{v}"), v)));
     b.row(
         K("settings.appsMax"),
@@ -1662,6 +1680,7 @@ pub enum Do {
     Test(&'static str),
     /// A recipe's layout, to save and load.
     Layout(Vec<Item>),
+    Preset(String, Option<Box<Settings>>),
     /// Portable JSON layout/settings export dialog request (owner HWND).
     ExportLayout(isize),
     /// Portable JSON layout/settings import dialog request (owner HWND).
@@ -1691,6 +1710,7 @@ struct Pending {
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Focus {
     Search,
+    Preset,
     /// A text field: row, which of a pair.
     Field(usize, u8),
     Place(Custom),
@@ -1741,6 +1761,10 @@ struct State {
     launcher: bool,
     app: String,
     app_asked: String,
+    preset_name: String,
+    presets: crate::presets::Presets,
+    preset_error: bool,
+    remove_preset: Option<String>,
     confirm: Option<usize>,
     tested: Option<(&'static str, String)>,
     secrets: Vec<String>,
@@ -1794,6 +1818,10 @@ impl SettingsPanel {
             launcher: true,
             app: String::new(),
             app_asked: String::new(),
+            presets: Default::default(),
+            preset_name: String::new(),
+            preset_error: false,
+            remove_preset: None,
             confirm: None,
             tested: None,
             secrets,
@@ -1804,6 +1832,16 @@ impl SettingsPanel {
     }
 
     /// Opened again (another « Settings »): to the front, on that tab.
+    pub fn set_presets(&mut self, result: Result<crate::presets::Presets, String>) {
+        self.st.preset_error = result.is_err();
+        if let Ok(presets) = result {
+            self.st.presets = presets;
+            self.st.preset_name.clear();
+            self.st.remove_preset = None;
+        }
+        self.panel.redraw();
+    }
+
     /// The screens with a bar, and the bar these settings edit (0 = all).
     pub fn set_screens(&mut self, screens: usize, target: usize) {
         if (self.st.screens, self.st.target) != (screens, target) {
@@ -2092,6 +2130,16 @@ impl State {
         self.focus = None;
     }
 
+    fn save_preset(&mut self, s: &Settings, p: &mut Pending) {
+        let name = self.preset_name.trim();
+        self.preset_error = name.is_empty() || name.chars().count() > 64 || self.presets.contains_key(name);
+        if !self.preset_error {
+            self.focus = None;
+            self.confirm = None;
+            p.cmds.push(Do::Preset(name.into(), Some(Box::new(s.clone()))));
+        }
+    }
+
     fn focus_on(&mut self, f: Focus, initial: String, s: &mut Settings, p: &mut Pending) {
         if self.focus != Some(f) {
             self.blur(s, p);
@@ -2127,6 +2175,7 @@ impl State {
                                 self.go(i);
                             }
                         }
+                        Focus::Preset => self.save_preset(s, p),
                         Focus::Place(_) => self.place_due = Some(Instant::now()),
                         _ => {}
                     }
@@ -2134,6 +2183,7 @@ impl State {
                 }
                 let buf = match f {
                     Focus::Search => &mut self.query,
+                    Focus::Preset => &mut self.preset_name,
                     Focus::Place(_) => &mut self.place,
                     Focus::Launcher => &mut self.app,
                     _ => &mut self.modules,
@@ -2307,6 +2357,9 @@ impl State {
         if matches!(row.label, Label::Key("sysmenu.bulge" | "settings.iconMagnify")) && crate::motion::reduced() {
             return Some((lucent_core::i18n::bi(lang, "En pause : les effets d'animation de Windows sont désactivés", "Paused: Windows' animation effects are off").to_string(), true));
         }
+        if matches!(row.label, Label::Bi(_, "Glass notch over games")) {
+            return Some((lucent_core::i18n::bi(lang, "Réduit un peu les images par seconde, et NVIDIA ne peut plus enregistrer le jeu", "Lowers the frame rate a little, and NVIDIA can no longer record the game").to_string(), false));
+        }
         row.hint.map(|h| (tr(lang, h).to_string(), false))
     }
 
@@ -2417,7 +2470,7 @@ impl State {
                 FIELD_H + 12.0 + if found > 0.0 { found * 36.0 + 8.0 } else { 0.0 } + (n.div_ceil(GAME_COLS) as f32 * GAME_H).max(48.0)
                     + if c.data.get("games:hidden").as_u64().unwrap_or(0) > 0 { PILL_H + 10.0 } else { 0.0 }
             }
-            Custom::Recipes => RECIPES.len() as f32 * 62.0 + if self.confirm.is_some() { 74.0 } else { 0.0 },
+            Custom::Recipes => FIELD_H + 12.0 + self.presets.len() as f32 * 38.0 + if self.preset_error { 24.0 } else { 0.0 } + RECIPES.len() as f32 * 62.0 + if self.confirm.is_some() { 74.0 } else { 0.0 },
             Custom::Update => {
                 let v = c.data.get("update");
                 let notes = update_notes(v).len() as f32;
@@ -3047,6 +3100,57 @@ impl State {
             Custom::Recipes => {
                 let apply = tr(lang, "recipes.apply").to_string();
                 let aw = pill_w(ui, &apply, false);
+                let save = tr(lang, "recipes.saveCurrent");
+                let save_w = pill_w(ui, save, false);
+                let name_w = (r[2] - save_w - 8.0).max(0.0);
+                let field = [ui.at(r, 0.0, name_w), r[1], name_w, FIELD_H];
+                let focused = self.focus == Some(Focus::Preset);
+                ui.text_field(field, &self.preset_name, tr(lang, "recipes.nameField"), focused.then_some(&mut self.caret), 12.5);
+                if focused {
+                    self.zone = Some(field);
+                }
+                if ui.clicked(field) {
+                    self.focus_on(Focus::Preset, String::new(), s, p);
+                    self.preset_error = false;
+                }
+                let button = [ui.at(r, r[2] - save_w, save_w), r[1] + (FIELD_H - PILL_H) / 2.0, save_w, PILL_H];
+                if pills(ui, button, &[(save.into(), None, true)], false).is_some() {
+                    self.save_preset(s, p);
+                }
+                let mut top = r[1] + FIELD_H + 12.0;
+                if self.preset_error {
+                    ui.label(tr(lang, "common.error"), 12.0, 500, r[0], r[2], top + 6.0, Align::Start, t.text);
+                    top += 24.0;
+                }
+                for (name, bundle) in &self.presets {
+                    let deleting = self.remove_preset.as_ref() == Some(name);
+                    let remove = tr(lang, if deleting { "common.delete" } else { "common.remove" });
+                    let rw = pill_w(ui, remove, false);
+                    let tw = (r[2] - aw - rw - 20.0).max(0.0);
+                    ui.label(name, 13.0, 500, ui.at(r, 0.0, tw), tw, top + PILL_H / 2.0, Align::Start, t.text);
+                    let restore = [ui.at(r, r[2] - rw - aw - 6.0, aw), top, aw, PILL_H];
+                    if pills(ui, restore, &[(apply.clone(), None, false)], false).is_some() {
+                        self.confirm = None;
+                        self.remove_preset = None;
+                        if let Some(items) = crate::presets::apply(bundle, s) {
+                            self.preset_error = false;
+                            p.changed = true;
+                            p.cmds.push(Do::Layout(items));
+                        } else {
+                            self.preset_error = true;
+                        }
+                    }
+                    let b = [ui.at(r, r[2] - rw, rw), top, rw, PILL_H];
+                    if pills(ui, b, &[(remove.into(), None, deleting)], false).is_some() {
+                        if deleting {
+                            p.cmds.push(Do::Preset(name.clone(), None));
+                        } else {
+                            self.remove_preset = Some(name.clone());
+                        }
+                    }
+                    top += 38.0;
+                }
+                let r = [r[0], top, r[2], r[3] - (top - r[1])];
                 for (n, rc) in RECIPES.iter().enumerate() {
                     let y = r[1] + n as f32 * 62.0;
                     let box_ = [r[0], y, r[2], 56.0];

@@ -57,6 +57,7 @@ fn in_notch_zone(p: &panel::Panel) -> bool {
 mod overlay;
 mod panel;
 mod picker;
+mod presets;
 mod settings;
 mod wizard;
 mod shell;
@@ -229,6 +230,8 @@ const BARS_TRIES: u32 = 15;
 
 /// Start, closing the running copy first (see `quit_running`).
 const RESTART_FLAG: &str = "--restart";
+/// How long a graphics card must be back before Lucent restarts on it (the driver setup may still be running).
+const CARD_SETTLES: Duration = Duration::from_secs(5);
 /// How long « Visible dans les captures » stays on.
 const CAPTURE_VISIBLE_FOR: Duration = Duration::from_secs(5 * 60);
 
@@ -305,6 +308,8 @@ struct Shared {
     window: [AtomicI32; 4],
     shape: Mutex<Shape>,
     menu_open: AtomicBool,
+    /// A right-click menu is open (`menu_open` also counts the flyouts).
+    context_menu: AtomicBool,
     /// The dock has the keyboard (a focus-taking flyout): Escape reaches it as a key, the poll leaves it alone.
     keyboard: AtomicBool,
     /// Cleared when the dock is dropped (monitor change): its cursor thread ends.
@@ -340,6 +345,18 @@ fn key_down(vk: u16) -> bool {
     unsafe { GetAsyncKeyState(vk as i32) as u16 & 0x8000 != 0 }
 }
 
+/// Down now, or pressed and already let go since the last look: a touchpad tap is shorter than the poll.
+fn key_pressed(vk: u16) -> bool {
+    unsafe { GetAsyncKeyState(vk as i32) as u16 & 0x8001 != 0 }
+}
+
+/// Another program came to the front while a right-click menu is open. Windows hides the mouse buttons from Lucent over
+/// an administrator's window, so this is the only sign of a click there. `from` is the front window when the menu opened:
+/// Lucent's own (a flyout that closes hands the front back) does not count.
+fn front_changed(from: isize, now: isize, own: impl Fn(isize) -> bool) -> bool {
+    from != now && from != 0 && now != 0 && !own(from) && !own(now)
+}
+
 fn modified_app_click(scale: f32) -> Option<dock::ModifiedAppClick> {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetDoubleClickTime, VK_CONTROL, VK_SHIFT};
     use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXDOUBLECLK, SM_CYDOUBLECLK};
@@ -363,6 +380,9 @@ fn start_cursor_thread(index: usize, proxy: EventLoopProxy<UserEvent>, shared: A
     let _ = std::thread::Builder::new().name(format!("lucent-cursor-{index}")).spawn(move || {
         let mut last = (i32::MIN, i32::MIN);
         let (mut was_near, mut was_down, mut was_esc) = (false, true, true);
+        let own_pid = unsafe { GetCurrentProcessId() };
+        let own = |h: isize| apps_enum::window_pid(HWND(h as *mut core::ffi::c_void)) == own_pid;
+        let mut front = None::<isize>;
         while !shared.gone.load(Ordering::Relaxed) {
             let p = overlay::cursor();
             let menu = shared.menu_open.load(Ordering::Relaxed);
@@ -384,14 +404,20 @@ fn start_cursor_thread(index: usize, proxy: EventLoopProxy<UserEvent>, shared: A
             }
             was_near = is_near;
             if menu {
-                let down = key_down(VK_LBUTTON.0) || key_down(VK_RBUTTON.0) || key_down(VK_MBUTTON.0);
+                // Every button is read each time (no short circuit): a press left unread would count at the next look.
+                let down = [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].map(|b| key_pressed(b.0)).contains(&true);
                 let esc = key_down(VK_ESCAPE.0) && !shared.keyboard.load(Ordering::Relaxed);
-                if (esc && !was_esc) || (down && !was_down && p.is_some_and(|p| !shared.shape.lock().contains(p))) {
+                let now_front = unsafe { GetForegroundWindow() }.0 as isize;
+                let left = shared.context_menu.load(Ordering::Relaxed) && front.is_some_and(|f| front_changed(f, now_front, own));
+                if now_front != 0 {
+                    front = Some(now_front);
+                }
+                if left || (esc && !was_esc) || (down && !was_down && p.is_some_and(|p| !shared.shape.lock().contains(p))) {
                     let _ = proxy.send_event(UserEvent::Dismiss(index));
                 }
                 (was_down, was_esc) = (down, esc);
             } else {
-                (was_down, was_esc) = (true, true);
+                (was_down, was_esc, front) = (true, true, None);
             }
             std::thread::sleep(if in_window || menu { POLL_NEAR } else { POLL_FAR });
         }
@@ -792,6 +818,7 @@ impl Bar {
         let (pill, radius, popups, card) = self.dock.shape();
         let s = self.scale as f32;
         self.shared.menu_open.store(!popups.is_empty() || self.dock.tray_dragging(), Ordering::Relaxed);
+        self.shared.context_menu.store(self.dock.context_menu_open(), Ordering::Relaxed);
         let rects: Vec<RECT> = std::iter::once(pill).chain(popups.iter().copied()).chain(card).map(|r| Self::rect_of(self.to_screen(r))).collect();
         *self.shared.shape.lock() = Shape { pill: self.to_screen(pill), radius: radius * s, popups: popups.into_iter().map(|m| self.to_screen(m)).collect() };
         let hold = self.dock.holds();
@@ -1283,8 +1310,11 @@ struct App {
     /// Times in a row the bars could not be made (`retry_bars`), and the widgets' data waiting for them.
     bars_failed: u32,
     kept_data: Option<widgets::data::Data>,
-    /// A copy that takes over was started (GPU device lost).
+    /// A copy that takes over was started (GPU device lost, or a graphics card came back).
     restarting: bool,
+    /// The graphics cards present when Lucent started, and since when a new one is there (see `card_came_back`).
+    cards: Vec<(i32, u32)>,
+    card_since: Option<Instant>,
     /// « Visible dans les captures » turns itself off then (`CAPTURE_VISIBLE_FOR` after it was turned on or Lucent started).
     capture_off_at: Option<Instant>,
     /// The bar Settings › Appearance edits: 0 = all bars, n = the bar on screen n.
@@ -1563,7 +1593,7 @@ impl App {
         lucent_core::win32::dock::set_gaming(on);
         lucent_core::win32::working_set::set_quiet(on);
         self.sync_demand();
-        // The notch drops its live glass for the game, or gets it back.
+        // The notch drops its live glass for the game (`notch_game_glass` keeps it), or gets it back.
         for p in self.pinned.iter().filter(|p| p.notch) {
             p.panel.redraw();
         }
@@ -1801,6 +1831,7 @@ impl App {
             body
         };
         if gpu.is_software {
+            lucent_core::win32::exit_log(&format!("lucent-obsidian: dock {label} drawn by the processor, no graphics card could"));
             if self.body == Body::Live {
                 self.body = Body::Solid;
             }
@@ -2143,6 +2174,17 @@ impl App {
         }
     }
 
+    /// A new copy of Lucent takes over: it closes this one, taskbar first.
+    fn restart(&mut self, why: &str) {
+        if std::mem::replace(&mut self.restarting, true) {
+            return;
+        }
+        lucent_core::win32::exit_log(&format!("lucent-obsidian: {why}"));
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = std::process::Command::new(exe).arg(RESTART_FLAG).spawn();
+        }
+    }
+
     /// The bars are drawn by the processor: no graphics card here can.
     fn software(&self) -> bool {
         self.gpus.iter().any(|g| g.is_software)
@@ -2254,13 +2296,17 @@ impl App {
             bar.preview_checked = None;
             return;
         };
-        if bar.preview_pending || bar.preview_checked.as_ref().is_some_and(|(last, at)| last == target && at.elapsed() < Duration::from_secs(1)) {
+        if !preview_actions::refresh_due(bar.preview_pending, bar.preview_checked.as_ref().filter(|(last, _)| last == target).map(|(_, at)| at.elapsed())) {
             return;
         }
         let req = preview_actions::Request { bar: bar.window.id(), target: target.clone(), action: None };
         if self.preview_actions.send(req).is_ok() {
             bar.preview_pending = true;
             bar.preview_checked = Some((target.clone(), Instant::now()));
+            // The first visible preview can be the only consumer of session events.
+            if self.started.insert(Need::Media) {
+                self.start_service(Need::Media);
+            }
         }
     }
 
@@ -2497,11 +2543,16 @@ impl App {
                 // The screen corners follow the screens and step away from a fullscreen app or a game.
                 self.corners.update(&self.settings);
                 // A lost GPU device draws nothing again: a new copy of Lucent takes over (it closes this one, taskbar first).
-                if lucent_render::device_lost() && !self.restarting {
-                    self.restarting = true;
-                    lucent_core::win32::exit_log("lucent-obsidian: restarting with a new GPU device");
-                    if let Ok(exe) = std::env::current_exe() {
-                        let _ = std::process::Command::new(exe).arg(RESTART_FLAG).spawn();
+                if lucent_render::device_lost() {
+                    self.restart("restarting with a new GPU device");
+                }
+                // A driver update takes the card away for some seconds, and Lucent started meanwhile on the processor: it
+                // moves to the card once that is back for good. Not behind a game, where a restart could take its focus.
+                if !self.restarting && self.gaming.is_none() && self.software() {
+                    if !card_came_back(&self.cards, &lucent_core::win32::telemetry::graphics_cards()) {
+                        self.card_since = None;
+                    } else if self.card_since.get_or_insert_with(Instant::now).elapsed() >= CARD_SETTLES {
+                        self.restart("a graphics card is back, restarting on it");
                     }
                 }
                 // « Visible dans les captures » is for a screenshot or a recording: it goes back to live glass by itself.
@@ -2575,7 +2626,7 @@ impl App {
                 }
                 if self.notch_over != overlay::notch_over_game() {
                     self.notch_over = !self.notch_over;
-                    for p in self.pinned.iter_mut().filter(|p| p.notch && self.notch_over) {
+                    for p in self.pinned.iter_mut().filter(|p| p.notch) {
                         p.close_notch();
                     }
                     self.sync_demand();
@@ -2930,7 +2981,13 @@ impl App {
         let exclude = self.panels_excluded();
         match pinned::Pinned::new(event_loop, &mut self.gpus, saved, &size, self.lang, exclude) {
             Ok(p) => self.pinned.push(p),
-            Err(e) => eprintln!("lucent-obsidian: pinned widget {}: {e}", saved.item.widget),
+            Err(e) => return eprintln!("lucent-obsidian: pinned widget {}: {e}", saved.item.widget),
+        }
+        // Locked before the lock was a setting (up to 3.0.20): the setting takes it over.
+        if saved.notch && saved.locked && !self.settings.notch_locked {
+            let mut s = self.settings.clone();
+            s.notch_locked = true;
+            self.apply_settings(event_loop, s, true);
         }
     }
 
@@ -3028,14 +3085,19 @@ impl App {
         // Floating widgets look like the bar: its music colours, and live liquid glass when the bar has it.
         // The notch too: the bar's colour (and its glass), not a fixed black.
         let notch = self.pinned[k].notch;
+        // A card just hung, or a notch made again.
+        if notch && self.pinned[k].locked != self.settings.notch_locked {
+            self.pinned[k].set_locked(self.settings.notch_locked);
+        }
         let theme = bar.dock.music_theme().unwrap_or_else(|| bar.dock.theme.clone());
         let live = matches!(bar.dock.theme.id.as_str(), "liquid-glass" | "matte-glass");
         let pin = &mut self.pinned[k];
         pin.cover = if notch { None } else { bar.dock.backdrop_thumb() };
         pin.panel.ambient = bar.dock.ambient;
         // The music widget stays opaque off the bar, no glass behind it (the notch is the bar's glass).
-        // Over a game, no capture of the screen behind it: that would cost the game frames.
-        let live = live && (notch || pin.item.widget != "media") && self.gaming.is_none();
+        // Over a game, no capture of the screen behind it unless asked for: it costs the game frames.
+        let in_game = notch && self.notch_over && self.settings.notch_game_glass;
+        let live = live && (notch || pin.item.widget != "media") && (self.gaming.is_none() || in_game);
         pin.panel.set_live(live.then(|| format!("pinned-{}", pin.item.instance)));
         let style = panel::Style { settings: &self.settings, theme: &theme, size: &bar.dock.size, lang: self.lang };
         let frame = self.pinned[k].draw(&style, &bar.dock.widgets.data);
@@ -3075,6 +3137,17 @@ impl App {
         p.wake = frame.wake.map(|w| Instant::now() + Duration::from_secs_f32(w));
         if settings {
             self.open_settings(event_loop, None);
+        }
+        if notch && self.pinned[k].locked != self.settings.notch_locked {
+            let mut s = self.settings.clone();
+            s.notch_locked = self.pinned[k].locked;
+            let locked = s.notch_locked;
+            self.apply_settings(event_loop, s, true);
+            if !locked {
+                return;
+            }
+            let (title, sub) = (i18n::bi(self.lang, "Encoche verrouillée, les clics passent au travers", "Notch locked, clicks go through it"), i18n::bi(self.lang, "Pour la déverrouiller : le cadenas au milieu de l'encoche", "To unlock it: the padlock in the middle of the notch"));
+            self.toast(event_loop, toast::Toast::new("notch-locked", "success", title, Some(sub.to_string())));
         }
     }
 
@@ -3195,6 +3268,7 @@ impl App {
         let tab = tab.or_else(|| row.and_then(settings::row_tab)).unwrap_or(settings::Tab::General);
         match settings::SettingsPanel::new(event_loop, &mut self.gpus, work, scale, self.lang, self.settings.settings_always_on_top, secrets, tab) {
             Ok(mut p) => {
+                p.set_presets(presets::load(self.host.db()));
                 if let Some(i) = row {
                     p.show_row(i);
                 }
@@ -3382,7 +3456,22 @@ impl App {
                     }
                 }
             }
-            settings::Do::Layout(items) => self.apply_layout(&items),
+            settings::Do::Preset(name, save) => {
+                let previous = self.edit_bar;
+                self.edit_bar = self.settings_target;
+                let layout = self.edit_layout();
+                self.edit_bar = previous;
+                let result = presets::update(self.host.db(), &name, save.as_deref().map(|settings| (settings, layout.as_slice())));
+                if let Some(panel) = &mut self.settings_panel {
+                    panel.set_presets(result);
+                }
+            }
+            settings::Do::Layout(items) => {
+                let previous = self.edit_bar;
+                self.edit_bar = self.settings_target;
+                self.apply_layout(&items);
+                self.edit_bar = previous;
+            }
             settings::Do::PreviewTray => self.open_tray_preview(),
             settings::Do::ExportLayout(hwnd) => {
                 // Run the Win32 IFileSaveDialog off the winit event loop so the UI stays responsive.
@@ -3446,6 +3535,11 @@ impl App {
         self.corners.update(&new);
         if new.dynamic_notch != old.dynamic_notch {
             self.sync_notch(event_loop);
+        }
+        if new.notch_locked != old.notch_locked {
+            for p in self.pinned.iter_mut().filter(|p| p.notch && p.locked != new.notch_locked) {
+                p.set_locked(new.notch_locked);
+            }
         }
         // The diagnostics trail: whitelisted values, other keys by name only.
         lucent_core::diagnostics::settings_saved(&old, &new);
@@ -3841,7 +3935,8 @@ impl App {
     /// Where toasts stack: on the main dock's capsule, away from its screen edge.
     fn toast_anchor(&self) -> Option<toast::Anchor> {
         let bar = self.bars.first()?;
-        let p = bar.to_screen(bar.dock.pill());
+        // At rest: following a bar that slides in redraws both windows each frame, which halves its frame rate (#207).
+        let p = bar.to_screen(bar.dock.target_pill());
         let mid = (bar.monitor_rect.top + bar.monitor_rect.bottom) as f32 / 2.0;
         let up = p[1] + p[3] / 2.0 > mid;
         Some(toast::Anchor { center_x: (p[0] + p[2] / 2.0) as i32, edge_y: if up { p[1] } else { p[1] + p[3] } as i32, up, scale: bar.scale })
@@ -3866,7 +3961,7 @@ impl App {
         let scale = bar.scale;
         let center_x = work.right - ((toast::W * 0.5 + 16.0) as f64 * scale).round() as i32;
         let mut edge_y = work.bottom;
-        let pill = bar.to_screen(bar.dock.pill());
+        let pill = bar.to_screen(bar.dock.target_pill());
         if pill[0] + pill[2] > center_x as f32 - toast::W * scale as f32 / 2.0
             && pill[1] + pill[3] > work.bottom as f32 - 120.0 * scale as f32 {
             edge_y = edge_y.min(pill[1] as i32);
@@ -4098,9 +4193,11 @@ impl ApplicationHandler<UserEvent> for App {
                         }
                     } else {
                         bar.preview_pending = false;
-                        if bar.dock.set_preview_controls(&target, actions) {
+                        if bar.preview_checked.is_some() && bar.dock.set_preview_controls(&target, actions) {
                             bar.redraw();
                         }
+                        // A change during this query needs just one follow-up, even if the dock is idle.
+                        self.sync_preview_actions(i);
                     }
                 }
             }
@@ -4430,6 +4527,14 @@ impl ApplicationHandler<UserEvent> for App {
             UserEvent::Ambient(key, cover) => {
                 if key == self.ambient_key && self.ambiance.retarget(cover, Instant::now(), motion::reduced()) {
                     self.apply_ambient();
+                }
+            }
+            UserEvent::Data(topic, _) if topic == "media:controls" => {
+                for i in 0..self.bars.len() {
+                    if self.bars[i].dock.preview_target().is_some() {
+                        self.bars[i].preview_checked = None;
+                        self.sync_preview_actions(i);
+                    }
                 }
             }
             UserEvent::Data(topic, v) => {
@@ -5302,6 +5407,8 @@ fn main() {
         bars_failed: 0,
         kept_data: None,
         restarting: false,
+        cards: lucent_core::win32::telemetry::graphics_cards(),
+        card_since: None,
         capture_off_at: None,
         settings_target: 0,
         edit_bar: 0,
@@ -5446,6 +5553,15 @@ fn pick_media_bar(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_menu_closes_when_another_program_comes_to_the_front() {
+        let own = |h: isize| h == 7;
+        assert!(front_changed(1, 2, own));
+        assert!(!front_changed(1, 1, own));
+        assert!(!front_changed(7, 2, own), "a closing flyout hands the front back");
+        assert!(!front_changed(1, 7, own) && !front_changed(1, 0, own) && !front_changed(0, 1, own));
+    }
 
     #[test]
     fn explorer_pins_keep_drop_order_and_skip_duplicates() {
@@ -5616,9 +5732,24 @@ fn bar_index_for_point(rects: &[RECT], pt: (i32, i32)) -> usize {
     rects.iter().position(|r| pt.0 >= r.left && pt.0 < r.right && pt.1 >= r.top && pt.1 < r.bottom).unwrap_or(0)
 }
 
+/// A card is there that was not at the start. One already there was tried and refused: trying again would loop.
+fn card_came_back(at_start: &[(i32, u32)], now: &[(i32, u32)]) -> bool {
+    now.iter().any(|card| !at_start.contains(card))
+}
+
 #[cfg(test)]
 mod body_tests {
     use super::*;
+
+    #[test]
+    fn only_a_new_graphics_card_restarts_lucent() {
+        assert!(card_came_back(&[], &[(0, 7)]));
+        // The same card with a new LUID, after its driver started again.
+        assert!(card_came_back(&[(0, 7)], &[(0, 9)]));
+        // Refused at the start and still there, or no card at all: no restart loop.
+        assert!(!card_came_back(&[(0, 7)], &[(0, 7)]));
+        assert!(!card_came_back(&[(0, 7)], &[]));
+    }
 
     #[test]
     fn a_glass_screen_starts_the_capture_under_a_flat_main_bar() {
