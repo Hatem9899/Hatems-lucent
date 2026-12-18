@@ -1,51 +1,72 @@
-# Lucent Obsidian
+# Lucent Onyx
 
-A glass bar that replaces the Windows 10 and 11 taskbar (x64). It is the next version of [Lucent](https://github.com/Ayoub-Yone/Lucent), rewritten as one native Rust program: no WebView, no browser engine.
+**An unofficial, modified version of [Lucent Obsidian](https://github.com/Ayoub-Yone/Lucent-Obsidian), the glass taskbar for Windows 10 and 11 made by [Ayoub-Yone](https://github.com/Ayoub-Yone).**
 
-### [Download Lucent Obsidian for Windows](https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest)
+> [!IMPORTANT]
+> The app itself is Ayoub-Yone's work, together with the [contributors of the original project](docs/README-original.md#contributors). This version only adds the features and fixes listed below. It is not made, reviewed or supported by the original author.
+>
+> - Want the official app? [Get it here](https://github.com/Ayoub-Yone/Lucent-Obsidian/releases/latest).
+> - Like the app? [Support its author on Ko-fi](https://ko-fi.com/ayoubyone).
+> - Found a problem in this version? Report it **here**, not to the original project.
 
-1. On that page, under **Assets**, click `LucentObsidian_<version>_x64-setup.exe`.
-2. Run it. If SmartScreen warns you (the app is not signed), click **More info**, then **Run anyway**.
-3. The bar appears at the bottom of the screen. Press **Ctrl + Alt + Shift + R** at any time to get the Windows taskbar back.
+Based on Lucent Obsidian **3.0.21**. Everything the original does is still here: the music player with lyrics, themes, widgets, search, tray icons, 17 languages and the rest. Its full description is in [the original README](docs/README-original.md).
 
-[Join the Discord](https://discord.gg/y2U57CQ5CC) · [Support the project on Ko-fi](https://ko-fi.com/ayoubyone)
+## What this version adds
 
-![The music player pulled off the bar, with live lyrics](docs/player.jpg)
+Everything below is in **Settings › Claude**, and each feature has its own switch.
 
-## What it does
+### A Start button that eats files
 
-- **Music on the bar.** The bar takes the colours of the cover and moves with the sound. Pull the player off the bar to place it anywhere, stretch it, and show the synced lyrics.
-- **Volume by scrolling.** Turn the wheel over an app's icon or over the music to change that app's volume only.
-- **Pin by dragging.** Drag shortcuts (`.lnk` or `.url`), programs (`.exe`) or folders from the desktop or Explorer onto the bar. Release at the insertion marker to pin them. Keep the originals in place so the pins can open them.
-- **File Shelf.** Drop files directly on the shelf to keep them one click away.
-- **Games.** The bar hides in front of a game and gives its memory back while you play.
-- **Your look.** Thirteen themes in glass, stone and plain colours, your own picture or GIF as the Start button or as an app's icon, a bar on any edge and on every screen.
-- Pinned and open apps, search, calendar, weather, prayer times, system stats, clipboard history and the other widgets of Lucent.
+![The Start picture turns into a creature that swallows files and shows how many it holds](docs/file-pocket.png)
 
-![The themes of Lucent Obsidian](docs/themes.jpg)
+Drag one or more files over the bar and the Start button's picture turns into a small creature that watches them. Drop them on it and it swallows them.
 
-## Coming from Lucent
+- **Take them out in one go.** Drag from the button into a chat, an email or a folder: all the files land together, even if they came from different folders.
+- **Right-click the button** to copy all the files (then paste with Ctrl+V) or to empty it.
+- **Your files never move.** Only their locations are remembered, so do not delete or move a file before you have sent it.
+- It empties itself after you send the files. Turn that off to send the same files to several people.
 
-Press the update button in Lucent's Settings, or run the installer above. Lucent Obsidian takes its place: the old app is uninstalled and your settings, pinned apps, widgets and pictures are copied on the first start. The old data stays in `%APPDATA%\lucent` as a backup.
+On by default. Nothing shows until you drag a file over the bar.
 
-If you installed Lucent with the `.msi` file, Windows asks for administrator rights to remove it.
+### Rounded screen corners
 
-**Tray icons.** Drag an icon from Hidden icons to a gap between apps. A check mark shows where you can pin it. Press Esc or release away from the bar to cancel. Right-click a pinned icon to open its menu or remove it. Lucent remembers its position while the app is closed.
+Black, smooth corners that make the whole screen look rounded.
 
-For custom CSS and recipe import and export, see [Lucent 2.1.6](https://github.com/Ayoub-Yone/Lucent/releases/tag/v2.1.6).
+- Choose all four, only the top, only the bottom, or any mix.
+- Radius from 4 to 96 px.
+- They hide in fullscreen games and videos, clicks go through them, and they do not appear in screenshots or screen sharing.
+
+Off by default.
+
+### Stone across the whole bar
+
+The polished stone behind the Start button can cover the whole bar instead of a flat colour. It works with the colour themes and Liquid Glass, and it stays when you use your own picture or GIF as the Start button.
+
+Off by default.
+
+### Small things
+
+- Opening Lucent while it is already running shows its Settings. The original does nothing in that case.
+- An animated Start picture rests while the bar is hidden, and its frames are kept in memory once instead of twice.
+- Lucent's invisible helper windows no longer show up as blank entries when you share a window in Discord or a browser.
+
+## Install
+
+1. Download the installer from this repository's **Releases** page.
+2. Run it. The app is not signed, so SmartScreen may warn you: click **More info**, then **Run anyway**.
+3. Press **Ctrl + Alt + Shift + R** at any time to get the Windows taskbar back.
+
+**It replaces the official Lucent Obsidian.** Both use the same folder and the same settings, so you can have one or the other, not both. Your settings, pinned apps and widgets are kept. To go back, run the official installer.
+
+> [!WARNING]
+> Do not use the update button inside the app for now. It still downloads the official version, which removes the features above. Get new versions from this repository instead.
 
 ## Good to know
 
-- Windows 10 or 11, 64-bit. Live glass needs Windows 10 version 2004 or later; older builds keep a frosted surface.
-- **Ctrl + Alt + Shift + R** gives the Windows taskbar back at any time.
-- Updates: the app checks this repository's releases and installs one only when you ask for it. Each update is checked against a SHA-256 hash and a signature before it runs.
-- No telemetry. Your data stays in `%APPDATA%\lucent-obsidian`.
-- Lyrics are off by default: turning them on sends the title of the song that plays to [lrclib.net](https://lrclib.net).
-- 17 languages, Arabic, Persian and Hebrew right to left.
-
-## Verify the download
-
-Each release's notes give the SHA-256 hash of the installer. To compare:
+- Windows 10 or 11, 64-bit.
+- These additions were tested on one Windows 11 PC with one screen. If something is wrong on yours, please open an issue and say which Windows version and how many screens you have.
+- The additions send nothing over the network.
+- Each release lists the SHA-256 hash of its installer. To compare:
 
 ```powershell
 Get-FileHash .\LucentObsidian_*_x64-setup.exe -Algorithm SHA256
@@ -53,42 +74,29 @@ Get-FileHash .\LucentObsidian_*_x64-setup.exe -Algorithm SHA256
 
 ## Build from source
 
-Requirements: Windows 10 or 11 x64, Rust stable (MSVC), NSIS 3 for the installer.
+You need Windows 10 or 11 x64, Rust stable (MSVC) and NSIS 3 for the installer.
 
 ```powershell
 cargo test --workspace
-cargo run --release -p lucent-app
 powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1
 ```
 
-The build goes to `C:\BuildCache\lucent-optimized` (see `.cargo/config.toml`).
+The main files of this version's additions:
 
-## Antivirus transparency
-
-An unsigned installer is sometimes flagged by one or two antivirus heuristics. These are the sensitive system APIs the app uses, and why:
-
-| API | Why |
+| Feature | Code |
 |---|---|
-| DXGI desktop duplication, `WDA_EXCLUDEFROMCAPTURE` | The glass shows what is behind the bar. Frames stay in memory, never saved or sent. |
-| `SetWinEventHook` | Know which window comes to the front, to hide the bar in front of a fullscreen game. |
-| `SetWindowsHookEx` (mouse, keyboard) | The window animation on Minimize, the Windows key and Alt+Tab. Keys are never recorded. |
-| `SendInput` | Paste a clipboard item, media keys, the Windows key. |
-| `AddClipboardFormatListener` | Clipboard history. Copies from password managers are ignored. |
+| File pocket | `crates/lucent-app/src/pocket.rs`, `crates/lucent-core/src/storage/pocket.rs` |
+| Screen corners | `crates/lucent-app/src/corners.rs` |
+| Stone bar | `crates/lucent-app/src/dock.rs`, `crates/lucent-render/src/ui.rs` |
 
-The app never reads or writes another program's memory and injects no code.
+## Credits
 
-## Contributors
+- **[Ayoub-Yone](https://github.com/Ayoub-Yone)** created Lucent and [Lucent Obsidian](https://github.com/Ayoub-Yone/Lucent-Obsidian). The contributors and testers of the original project are listed in [its README](docs/README-original.md#contributors).
+- **[Coucou](https://github.com/Louis-CFM/coucou)** by Louis Raillé inspired the file pocket, and the timing of its swallowing animation comes from Coucou's code (MIT). The creature is our own drawing; Coucou's character, sounds and artwork are not used.
+- The additions were written with the help of [Claude Code](https://claude.com/claude-code).
 
-Code in Lucent Obsidian came from these people, through pull requests:
-
-[levox00](https://github.com/levox00) · [Torfiy](https://github.com/Torfiy) · [74benet](https://github.com/74benet) · [xzcrpw](https://github.com/xzcrpw) · [Rutra09](https://github.com/Rutra09) · [gomeslxy](https://github.com/gomeslxy) · [QJChen-CN](https://github.com/QJChen-CN) · [enwying](https://github.com/enwying)
-
-## Thanks
-
-To everyone who reported bugs and tested fixes on GitHub:
-
-[antocaffa](https://github.com/antocaffa) · [Danat3](https://github.com/Danat3) · [danielc1304](https://github.com/danielc1304) · [DejaVuDarren](https://github.com/DejaVuDarren) · [dxrksin](https://github.com/dxrksin) · [F1nty-tech](https://github.com/F1nty-tech) · [gethetheh](https://github.com/gethetheh) · [IMMENSE-BUILDER](https://github.com/IMMENSE-BUILDER) · [Itsdawid14](https://github.com/Itsdawid14) · [knmaomao](https://github.com/knmaomao) · [Mete682](https://github.com/Mete682) · [mitoisgrowing](https://github.com/mitoisgrowing) · [ppholl](https://github.com/ppholl) · [SifouByte](https://github.com/SifouByte) · [tideter](https://github.com/tideter) · [TotallyNotSeif](https://github.com/TotallyNotSeif) · [worldwide22](https://github.com/worldwide22) · [xoteqh](https://github.com/xoteqh) · [zoyadzaka](https://github.com/zoyadzaka)
+More in [CREDITS.md](CREDITS.md).
 
 ## License
 
-[MIT](LICENSE). See [CREDITS.md](CREDITS.md).
+[MIT](LICENSE), the same as the original. Copyright (c) 2026 Ayoub-Yone for the original work.
