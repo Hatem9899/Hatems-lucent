@@ -419,6 +419,11 @@ pub struct Settings {
     pub screen_corners: bool,
     /// Radius of those corners, logical px (4 .. 96).
     pub screen_corner_radius: f64,
+    /// Which corners are rounded, each on its own. All four by default.
+    pub screen_corner_top_left: bool,
+    pub screen_corner_top_right: bool,
+    pub screen_corner_bottom_left: bool,
+    pub screen_corner_bottom_right: bool,
     /// The corners step away while a fullscreen app or a game covers their screen. On by default.
     pub screen_corners_hide_fullscreen: bool,
     /// Clock format: "auto" (the language decides) | "12h" | "24h" (any language).
@@ -554,6 +559,10 @@ impl Default for Settings {
             stone_bar: false,
             screen_corners: false,
             screen_corner_radius: DEFAULT_SCREEN_CORNER_RADIUS,
+            screen_corner_top_left: true,
+            screen_corner_top_right: true,
+            screen_corner_bottom_left: true,
+            screen_corner_bottom_right: true,
             screen_corners_hide_fullscreen: true,
             time_format: "auto".into(),
             date_format: "auto".into(),

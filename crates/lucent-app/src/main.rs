@@ -3441,9 +3441,8 @@ impl App {
         if new.music_ambiance != old.music_ambiance {
             self.sync_ambient();
         }
-        if (new.screen_corners, new.screen_corner_radius, new.screen_corners_hide_fullscreen) != (old.screen_corners, old.screen_corner_radius, old.screen_corners_hide_fullscreen) {
-            self.corners.update(&new);
-        }
+        // Cheap when nothing about them changed: the windows are only made again for another radius, choice or screen.
+        self.corners.update(&new);
         if new.dynamic_notch != old.dynamic_notch {
             self.sync_notch(event_loop);
         }

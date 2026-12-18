@@ -37,7 +37,19 @@ enum Corner {
     BottomRight,
 }
 
-const CORNERS: [Corner; 4] = [Corner::TopLeft, Corner::TopRight, Corner::BottomLeft, Corner::BottomRight];
+/// The corners the user asked for (none while the setting is off).
+fn chosen(s: &Settings) -> Vec<Corner> {
+    [
+        (Corner::TopLeft, s.screen_corner_top_left),
+        (Corner::TopRight, s.screen_corner_top_right),
+        (Corner::BottomLeft, s.screen_corner_bottom_left),
+        (Corner::BottomRight, s.screen_corner_bottom_right),
+    ]
+    .into_iter()
+    .filter(|c| s.screen_corners && c.1)
+    .map(|c| c.0)
+    .collect()
+}
 
 /// One screen as the corners see it: its rectangle (physical px) and its scale.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -62,6 +74,7 @@ struct Window {
 #[derive(Debug, Clone, PartialEq)]
 struct Key {
     radius: f64,
+    corners: Vec<Corner>,
     screens: Vec<Screen>,
 }
 
@@ -75,10 +88,11 @@ pub struct Corners {
 impl Corners {
     /// Bring the corners in line with `settings` and the screens, then show or hide each screen's set.
     pub fn update(&mut self, settings: &Settings) {
-        if !settings.screen_corners {
+        let corners = chosen(settings);
+        if corners.is_empty() {
             return self.clear();
         }
-        let key = Key { radius: settings.screen_corner_radius, screens: screens() };
+        let key = Key { radius: settings.screen_corner_radius, corners, screens: screens() };
         if self.built.as_ref() != Some(&key) {
             self.rebuild(&key);
         }
@@ -102,7 +116,7 @@ impl Corners {
         for (i, screen) in key.screens.iter().enumerate() {
             let size = side(key.radius, screen.scale);
             let r = screen.rect();
-            for corner in CORNERS {
+            for &corner in &key.corners {
                 let (x, y) = match corner {
                     Corner::TopLeft => (r.left, r.top),
                     Corner::TopRight => (r.right - size, r.top),
@@ -349,6 +363,18 @@ mod tests {
         }
         assert_eq!(corner & 0x00FF_FFFF, 0, "the screen's corner pixel is black (got {corner:#08x})");
         assert_eq!(inside, inside_before, "inside the arc the screen is untouched");
+    }
+
+    #[test]
+    fn only_the_chosen_corners_are_made() {
+        let mut s = Settings { screen_corners: true, ..Settings::default() };
+        assert_eq!(chosen(&s).len(), 4, "all four until the user picks");
+        (s.screen_corner_bottom_left, s.screen_corner_bottom_right) = (false, false);
+        assert_eq!(chosen(&s), [Corner::TopLeft, Corner::TopRight]);
+        s.screen_corner_top_left = false;
+        assert_eq!(chosen(&s), [Corner::TopRight]);
+        s.screen_corners = false;
+        assert!(chosen(&s).is_empty(), "the main switch wins");
     }
 
     #[test]

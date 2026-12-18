@@ -41,9 +41,12 @@ const INSET: f32 = 16.0;
 const CARD_R: f32 = 16.0;
 const PILL_H: f32 = 28.0;
 const FIELD_H: f32 = 32.0;
+/// A sidebar tab's row and the gap under it: all thirteen fit the window at its full height.
+const NAV_STEP: f32 = 33.0;
 /// `Ui::scroll` ids: the pane, the search results.
 const PANE: u64 = 10;
 const RESULTS: u64 = 11;
+const NAV_LIST: u64 = 12_001;
 /// A search jump outlines its row this long.
 const FLASH: Duration = Duration::from_millis(1400);
 /// City / mosque search starts this long after the last key.
@@ -68,6 +71,8 @@ pub enum Tab {
     Music,
     /// Game mode and the performance switches that matter while playing.
     Gaming,
+    /// What this build adds to Lucent Obsidian (made with Claude): screen corners, the stone bar.
+    Claude,
     Widgets,
     Modules,
     Calendar,
@@ -81,7 +86,7 @@ pub enum Tab {
 /// The sidebar (`NAV` in SettingsModal.tsx), the report tab replaced by About (version, updates, report, credits).
 const NAV: [(&str, &[Tab]); 5] = [
     ("settings.group.general", &[Tab::General]),
-    ("settings.group.appearance", &[Tab::Appearance, Tab::Music, Tab::Gaming]),
+    ("settings.group.appearance", &[Tab::Appearance, Tab::Claude, Tab::Music, Tab::Gaming]),
     ("settings.group.widgets", &[Tab::Widgets, Tab::Modules, Tab::Calendar]),
     ("settings.group.integrations", &[Tab::Accounts, Tab::Integrations]),
     ("settings.group.system", &[Tab::Automations, Tab::Advanced, Tab::About]),
@@ -89,11 +94,13 @@ const NAV: [(&str, &[Tab]); 5] = [
 
 /// The tab's icon (`assets/settings/<tab>.png`, cut from the user's render by scripts/gen_settings_icons.py), by
 /// its icon-array key.
-const NAV_ICONS: [(Tab, &str, &[u8]); 12] = [
+const NAV_ICONS: [(Tab, &str, &[u8]); 13] = [
     (Tab::General, "settings:general", include_bytes!("../assets/settings/general.png")),
     (Tab::Appearance, "settings:appearance", include_bytes!("../assets/settings/appearance.png")),
     (Tab::Music, "settings:music", include_bytes!("../assets/settings/music.png")),
     (Tab::Gaming, "settings:gaming", include_bytes!("../assets/settings/gaming.png")),
+    // Drawn for this build, not from the render.
+    (Tab::Claude, "settings:claude", include_bytes!("../assets/settings/claude.png")),
     (Tab::Widgets, "settings:widgets", include_bytes!("../assets/settings/widgets.png")),
     (Tab::Modules, "settings:modules", include_bytes!("../assets/settings/modules.png")),
     (Tab::Calendar, "settings:calendar", include_bytes!("../assets/settings/calendar.png")),
@@ -123,6 +130,7 @@ fn nav_tint(tab: Tab) -> [f32; 4] {
         Tab::Appearance => (0x2C, 0x2C, 0x2E),
         Tab::Music => (0xFA, 0x2D, 0x48),
         Tab::Gaming => (0x30, 0xB4, 0x50),
+        Tab::Claude => (0xD9, 0x77, 0x57),
         Tab::Widgets => (0x0A, 0x84, 0xFF),
         Tab::Modules => (0xAF, 0x52, 0xDE),
         Tab::Calendar => (0xFF, 0x45, 0x3A),
@@ -143,6 +151,7 @@ impl Tab {
             "appearance" => Tab::Appearance,
             "music" | "musique" => Tab::Music,
             "gaming" | "jeu" => Tab::Gaming,
+            "claude" => Tab::Claude,
             "widgets" => Tab::Widgets,
             "modules" => Tab::Modules,
             "calendar" => Tab::Calendar,
@@ -163,6 +172,7 @@ pub fn tab_label(lang: Lang, tab: Tab) -> &'static str {
         Tab::Gaming => return lucent_core::i18n::bi(lang, "Mode gaming", "Gaming"),
         Tab::General => "settings.tab.general",
         Tab::Appearance => "settings.tab.appearance",
+        Tab::Claude => "settings.tab.claude",
         Tab::Widgets => "settings.tab.widgets",
         Tab::Modules => "settings.tab.modules",
         Tab::Calendar => "settings.tab.calendar",
@@ -461,6 +471,26 @@ impl B {
 
 fn seg(values: &'static [&'static str], get: GetS, set: SetS, name: Name) -> Ctl {
     Ctl::Seg { values, get, set, name, dot: None }
+}
+
+/// One press for the usual choices of rounded screen corners; any other mix lights none of them.
+const CORNER_PRESETS: &[&str] = &["all", "top", "bottom"];
+
+fn corner_preset(s: &Settings) -> String {
+    let (top, bottom) = ((s.screen_corner_top_left, s.screen_corner_top_right), (s.screen_corner_bottom_left, s.screen_corner_bottom_right));
+    match (top, bottom) {
+        ((true, true), (true, true)) => "all",
+        ((true, true), (false, false)) => "top",
+        ((false, false), (true, true)) => "bottom",
+        _ => "",
+    }
+    .into()
+}
+
+fn set_corner_preset(s: &mut Settings, v: &str) {
+    let (top, bottom) = (v != "bottom", v != "top");
+    (s.screen_corner_top_left, s.screen_corner_top_right) = (top, top);
+    (s.screen_corner_bottom_left, s.screen_corner_bottom_right) = (bottom, bottom);
 }
 
 const DOCK_SIZE_PRESETS: &[&str] = &["xs", "compact", "medium", "large"];
@@ -1224,19 +1254,7 @@ fn build() -> Table {
     b.row(K("settings.minimizedOpacity"), None, Ctl::Slider { get: |s| s.minimized_opacity, set: |s, v| s.minimized_opacity = v, min: 0.2, max: 1.0, step: 0.04, fmt: pct }).show = |s| s.dim_minimized;
     b.row(K("sysmenu.clear"), Some("settings.clearHint"), toggle!(clear_mode));
     b.row(K("settings.barOutline"), None, toggle!(bar_outline));
-    // « Pierre sur toute la barre »: only the app-icon themes have a stone.
-    b.row(K("settings.stoneBar"), Some("settings.stoneBarHint"), toggle!(stone_bar)).show = |s| crate::widgets::brand::stone_image(&s.theme).is_some();
     b.row(K("sysmenu.captureVisible"), Some("sysmenu.captureVisibleHint"), toggle!(capture_visible));
-    // « Coins d'écran arrondis » (`corners.rs`): black rounded corners on every screen, off by default.
-    b.sec(K("settings.screenCornersSection"), None);
-    b.row(K("settings.screenCorners"), Some("settings.screenCornersHint"), toggle!(screen_corners));
-    b.row(
-        K("settings.screenCornerRadius"),
-        None,
-        Ctl::Slider { get: |s| s.screen_corner_radius, set: |s, v| s.screen_corner_radius = v, min: MIN_SCREEN_CORNER_RADIUS, max: MAX_SCREEN_CORNER_RADIUS, step: 1.0, fmt: px },
-    )
-    .show = |s| s.screen_corners;
-    b.row(K("settings.screenCornersHideFullscreen"), None, toggle!(screen_corners_hide_fullscreen)).show = |s| s.screen_corners;
     b.sec(Native(Text::StartButton), None);
     b.row(Label::None, None, Ctl::Actions(&[(K("startbtn.change"), Cmd::StartImage), (K("startbtn.windows"), Cmd::UseWindowsLogo), (K("startbtn.reset"), Cmd::ResetStartImage)]));
     b.row(K("frame.fit"), None, seg(&["cover", "contain"], |s| s.start_button_fit.clone(), |s, v| s.start_button_fit = v.into(), |l, v| dk(l, &format!("frame.{v}"), v)));
@@ -1245,6 +1263,28 @@ fn build() -> Table {
         None,
         Ctl::Slider { get: |s| s.start_button_width, set: |s, v| s.start_button_width = v, min: 1.0, max: 20.0, step: 0.25, fmt: |l, v| format!("×{}", format::max_decimal(l, v, 2)) },
     );
+
+    // ------------------------------------------------ Claude (what this build adds)
+    b.tab = Tab::Claude;
+    // « Coins d'écran arrondis » (`corners.rs`): black rounded corners on every screen, off by default.
+    b.sec(K("settings.screenCornersSection"), None);
+    b.row(K("settings.screenCorners"), Some("settings.screenCornersHint"), toggle!(screen_corners));
+    b.row(K("settings.screenCornersWhich"), None, seg(CORNER_PRESETS, corner_preset, set_corner_preset, |l, v| dk(l, &format!("settings.screenCorners.{v}"), v))).show = |s| s.screen_corners;
+    b.row(K("settings.screenCornerTopRight"), None, toggle!(screen_corner_top_right)).show = |s| s.screen_corners;
+    b.row(K("settings.screenCornerTopLeft"), None, toggle!(screen_corner_top_left)).show = |s| s.screen_corners;
+    b.row(K("settings.screenCornerBottomRight"), None, toggle!(screen_corner_bottom_right)).show = |s| s.screen_corners;
+    b.row(K("settings.screenCornerBottomLeft"), None, toggle!(screen_corner_bottom_left)).show = |s| s.screen_corners;
+    b.row(
+        K("settings.screenCornerRadius"),
+        None,
+        Ctl::Slider { get: |s| s.screen_corner_radius, set: |s, v| s.screen_corner_radius = v, min: MIN_SCREEN_CORNER_RADIUS, max: MAX_SCREEN_CORNER_RADIUS, step: 1.0, fmt: px },
+    )
+    .show = |s| s.screen_corners;
+    b.row(K("settings.screenCornersHideFullscreen"), None, toggle!(screen_corners_hide_fullscreen)).show = |s| s.screen_corners;
+    // « Pierre sur toute la barre »: a bar's look, so each screen may have its own (`copy_look`).
+    b.sec(K("settings.stoneBarSection"), None);
+    b.row(Label::None, None, Ctl::Custom(Custom::Screens));
+    b.row(K("settings.stoneBar"), Some("settings.stoneBarHint"), toggle!(stone_bar));
 
     // ------------------------------------------------ Widgets
     // ------------------------------------------------ Music
@@ -2203,8 +2243,9 @@ impl State {
             }
         } else {
             let mut pick = None;
-            ui.clipped(area, |ui| {
-                let mut y = top;
+            let content = NAV.iter().map(|(_, items)| 26.0 + items.len() as f32 * NAV_STEP).sum::<f32>() - 6.0;
+            ui.scroll(NAV_LIST, area, content, |ui, off| {
+                let mut y = top - off;
                 for (group, items) in NAV {
                     ui.label(&tr(lang, group).to_uppercase(), 10.0, 600, ui.at(sb, pad, iw), iw, y + 8.0, Align::Start, t.faint);
                     y += 20.0;
@@ -2228,7 +2269,7 @@ impl State {
                         if ui.clicked(row) {
                             pick = Some(tab);
                         }
-                        y += 34.0;
+                        y += NAV_STEP;
                     }
                     y += 6.0;
                 }
@@ -3223,6 +3264,30 @@ mod tests {
         for r in &tb.rows {
             assert_eq!(tb.secs[r.sec].tab, r.tab, "a section spans two tabs");
         }
+    }
+
+    #[test]
+    fn corner_presets_round_trip_and_a_mix_lights_none() {
+        let mut s = Settings::default();
+        for id in CORNER_PRESETS {
+            set_corner_preset(&mut s, id);
+            assert_eq!(corner_preset(&s), *id);
+        }
+        s.screen_corner_top_right = true;
+        assert_eq!(corner_preset(&s), "");
+    }
+
+    #[test]
+    fn the_claude_tab_holds_every_option_this_build_adds() {
+        for r in &table().rows {
+            if let Label::Key(k) = r.label {
+                if k.starts_with("settings.screenCorner") || k == "settings.stoneBar" {
+                    assert_eq!(r.tab, Tab::Claude, "{k}");
+                }
+            }
+        }
+        let tabs = NAV.iter().map(|(_, items)| items.len()).sum::<usize>();
+        assert_eq!(tabs, NAV_ICONS.len(), "every tab has an icon and is in the sidebar");
     }
 
     #[test]
