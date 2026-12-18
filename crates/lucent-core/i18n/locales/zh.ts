@@ -949,6 +949,8 @@ export const zh: Dictionary = {
   "settings.barOutline": "轮廓线",
   "settings.stoneBar": "整条栏使用石纹",
   "settings.stoneBarHint": "开始按钮后的抛光石纹铺满整条栏，代替纯色。适用于彩色主题和 Liquid Glass。",
+  "settings.modifiedBy": "由 Hatem 修改",
+  "settings.modifiedByHint": "Lucent Obsidian 的非官方版本。原版应用由 Ayoub-Yone 制作。",
   "settings.filePocketSection": "文件口袋",
   "settings.filePocket": "会吃文件的开始按钮",
   "settings.filePocketHint": "把文件拖到开始按钮上：它会吞下并暂时保管。从按钮上拖出，即可一次性全部放到聊天或文件夹中。原文件保持不动。",

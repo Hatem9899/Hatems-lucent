@@ -949,6 +949,8 @@ export const ko: Dictionary = {
   "settings.barOutline": "윤곽선",
   "settings.stoneBar": "바 전체에 돌 질감",
   "settings.stoneBarHint": "시작 버튼 뒤의 광택 돌 질감이 단색 대신 바 전체를 덮습니다. 색상 테마와 Liquid Glass에서 사용할 수 있습니다.",
+  "settings.modifiedBy": "Hatem이 수정함",
+  "settings.modifiedByHint": "Lucent Obsidian의 비공식 버전입니다. 원본 앱은 Ayoub-Yone이 만들었습니다.",
   "settings.filePocketSection": "파일 주머니",
   "settings.filePocket": "파일을 먹는 시작 버튼",
   "settings.filePocketHint": "파일을 시작 버튼으로 끌면 삼켜서 잠시 보관합니다. 버튼에서 끌어내면 채팅이나 폴더에 한꺼번에 놓을 수 있습니다. 원본 파일은 제자리에 있습니다.",

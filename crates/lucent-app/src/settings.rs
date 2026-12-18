@@ -53,6 +53,8 @@ const FLASH: Duration = Duration::from_millis(1400);
 const DEBOUNCE: Duration = Duration::from_millis(300);
 
 pub const SUPPORT_URL: &str = "https://ko-fi.com/ayoubyone";
+/// This modified version. The folders, the exe and the registry keys keep the original's name: one replaces the other.
+pub const MOD_NAME: &str = "Hatem's Lucent";
 pub const ISSUES_URL: &str = "https://github.com/Ayoub-Yone/Lucent-Obsidian/issues/new";
 pub const DISCORD_URL: &str = "https://discord.gg/y2U57CQ5CC";
 pub const GITHUB_URL: &str = "https://github.com/Ayoub-Yone/Lucent-Obsidian";
@@ -1599,6 +1601,8 @@ fn build() -> Table {
     b.row(Label::None, None, Ctl::Custom(Custom::Update));
     b.sec(Native(Text::DiagTitle), Some("report.snapshotHint"));
     b.row(Label::None, None, Ctl::Custom(Custom::Diagnostics));
+    b.sec(Raw(MOD_NAME), None);
+    b.row(K("settings.modifiedBy"), Some("settings.modifiedByHint"), Ctl::Actions(&[(Raw("Lucent Obsidian"), Cmd::Url(GITHUB_URL))]));
     b.sec(Raw("Lucent Obsidian"), None);
     b.row(K("report.title"), Some("report.rowHint"), Ctl::Actions(&[(K("report.open"), Cmd::Url(ISSUES_URL))]));
     b.row(K("settings.supportLabel"), Some("settings.supportHint"), Ctl::Actions(&[(Raw("Ko-fi"), Cmd::Url(SUPPORT_URL))]));
@@ -3004,7 +3008,7 @@ impl State {
         };
         let aw = action.as_deref().map_or(0.0, |a| pill_w(ui, a, false) + 12.0);
         let tw = r[2] - aw;
-        let title = format!("Lucent Obsidian {}", crate::update::VERSION);
+        let title = format!("{MOD_NAME} {}", crate::update::VERSION);
         ui.label(&title, 13.0, 600, ui.at(r, 0.0, tw), tw, r[1] + 12.0, Align::Start, t.text);
         // Found by the background check: a green dot and « update available » after the version.
         if matches!(state, "available" | "downloading" | "verified" | "failed") {
@@ -3340,7 +3344,7 @@ mod tests {
             }
         }
         // Raw text is the same in every language: names only (French settings showed up in all of them).
-        let names: Vec<&str> = AI_ACCOUNTS.iter().map(|a| a.0).chain(OTHER_ACCOUNTS.iter().map(|a| a.0)).chain(["Lucent Obsidian", "Wi-Fi", "Bluetooth"]).collect();
+        let names: Vec<&str> = AI_ACCOUNTS.iter().map(|a| a.0).chain(OTHER_ACCOUNTS.iter().map(|a| a.0)).chain([MOD_NAME, "Lucent Obsidian", "Wi-Fi", "Bluetooth"]).collect();
         for l in tb.secs.iter().map(|s| s.title).chain(tb.rows.iter().map(|r| r.label)) {
             if let Label::Raw(text) = l {
                 assert!(names.contains(&text), "« {text} » is not translated");

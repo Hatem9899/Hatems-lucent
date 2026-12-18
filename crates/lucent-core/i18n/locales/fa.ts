@@ -949,6 +949,8 @@ export const fa: Dictionary = {
   "settings.barOutline": "خط دور",
   "settings.stoneBar": "سنگ روی کل نوار",
   "settings.stoneBarHint": "سنگ صیقلی پشت دکمه شروع به جای رنگ ساده کل نوار را می‌پوشاند. برای تم‌های رنگی و Liquid Glass.",
+  "settings.modifiedBy": "ویرایش از Hatem",
+  "settings.modifiedByHint": "نسخه‌ای غیررسمی از Lucent Obsidian. برنامه اصلی ساخته Ayoub-Yone است.",
   "settings.filePocketSection": "جیب فایل",
   "settings.filePocket": "دکمه شروع که فایل می‌خورد",
   "settings.filePocketHint": "فایل‌ها را روی دکمه شروع بکشید: آن‌ها را می‌بلعد و موقتاً نگه می‌دارد. از روی دکمه بکشید تا همه را یک‌جا در گفتگو یا پوشه‌ای رها کنید. فایل‌های شما سر جای خود می‌مانند.",

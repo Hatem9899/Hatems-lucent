@@ -962,6 +962,8 @@ export const nl: Dictionary = {
   "settings.barOutline": "Omlijning",
   "settings.stoneBar": "Steen over de hele balk",
   "settings.stoneBarHint": "De gepolijste steen achter de Startknop bedekt de hele balk in plaats van de effen kleur. Voor de kleurthema's en Liquid Glass.",
+  "settings.modifiedBy": "Aangepast door Hatem",
+  "settings.modifiedByHint": "Een onofficiële versie van Lucent Obsidian. De oorspronkelijke app is van Ayoub-Yone.",
   "settings.filePocketSection": "Bestandszak",
   "settings.filePocket": "Startknop die bestanden eet",
   "settings.filePocketHint": "Sleep bestanden naar de Startknop: hij slikt ze in en bewaart ze voorlopig. Sleep vanaf de knop om ze allemaal tegelijk in een chat of map neer te zetten. Je bestanden blijven waar ze zijn.",

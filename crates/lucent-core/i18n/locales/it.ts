@@ -949,6 +949,8 @@ export const it: Dictionary = {
   "settings.barOutline": "Contorno",
   "settings.stoneBar": "Pietra su tutta la barra",
   "settings.stoneBarHint": "La pietra levigata del pulsante Start copre tutta la barra al posto del colore pieno. Per i temi colorati e Liquid Glass.",
+  "settings.modifiedBy": "Modificato da Hatem",
+  "settings.modifiedByHint": "Una versione non ufficiale di Lucent Obsidian. L'app originale è di Ayoub-Yone.",
   "settings.filePocketSection": "Tasca dei file",
   "settings.filePocket": "Pulsante Start che mangia i file",
   "settings.filePocketHint": "Trascina i file sul pulsante Start: li inghiotte e li tiene per ora. Trascina dal pulsante per rilasciarli tutti insieme in una chat o in una cartella. I tuoi file restano dove sono.",

@@ -24,6 +24,8 @@
 !endif
 
 !define NAME "Lucent Obsidian"
+; What the installer calls itself. NAME stays the original's: folder, shortcuts and registry keys, so each replaces the other.
+!define MODNAME "Hatem's Lucent"
 !define BIN "lucent-obsidian.exe"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\LucentObsidian"
 !define ICON "${__FILEDIR__}\..\..\crates\lucent-app\resources\lucent-obsidian.ico"
@@ -33,16 +35,16 @@ ManifestDPIAware true
 ManifestSupportedOS all
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-Name "${NAME}"
+Name "${MODNAME}"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\${NAME}"
 InstallDirRegKey HKCU "${UNINSTKEY}" "InstallLocation"
-BrandingText "${NAME} ${VERSION}"
+BrandingText "${MODNAME} ${VERSION} (Lucent Obsidian by Ayoub-Yone, modified)"
 
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey "ProductName" "${NAME}"
-VIAddVersionKey "FileDescription" "${NAME} installer"
-VIAddVersionKey "CompanyName" "Ayoub-Yone"
+VIAddVersionKey "ProductName" "${MODNAME}"
+VIAddVersionKey "FileDescription" "${MODNAME} installer"
+VIAddVersionKey "CompanyName" "Ayoub-Yone, modified by Hatem"
 VIAddVersionKey "LegalCopyright" "MIT"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"

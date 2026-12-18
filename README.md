@@ -1,4 +1,4 @@
-# Lucent Onyx
+# Hatem's Lucent
 
 **An unofficial, modified version of [Lucent Obsidian](https://github.com/Ayoub-Yone/Lucent-Obsidian), the glass taskbar for Windows 10 and 11 made by [Ayoub-Yone](https://github.com/Ayoub-Yone).**
 
@@ -56,7 +56,7 @@ Off by default.
 2. Run it. The app is not signed, so SmartScreen may warn you: click **More info**, then **Run anyway**.
 3. Press **Ctrl + Alt + Shift + R** at any time to get the Windows taskbar back.
 
-**It replaces the official Lucent Obsidian.** Both use the same folder and the same settings, so you can have one or the other, not both. Your settings, pinned apps and widgets are kept. To go back, run the official installer.
+**It replaces the official Lucent Obsidian.** It keeps that name for its folder, its shortcut and its settings, so you can have one or the other, not both. Your settings, pinned apps and widgets are kept. To go back, run the official installer.
 
 > [!WARNING]
 > Do not use the update button inside the app for now. It still downloads the official version, which removes the features above. Get new versions from this repository instead.
@@ -91,6 +91,7 @@ The main files of this version's additions:
 
 ## Credits
 
+- **Hatem** made this modified version.
 - **[Ayoub-Yone](https://github.com/Ayoub-Yone)** created Lucent and [Lucent Obsidian](https://github.com/Ayoub-Yone/Lucent-Obsidian). The contributors and testers of the original project are listed in [its README](docs/README-original.md#contributors).
 - **[Coucou](https://github.com/Louis-CFM/coucou)** by Louis Raillé inspired the file pocket, and the timing of its swallowing animation comes from Coucou's code (MIT). The creature is our own drawing; Coucou's character, sounds and artwork are not used.
 - The additions were written with the help of [Claude Code](https://claude.com/claude-code).
@@ -99,4 +100,4 @@ More in [CREDITS.md](CREDITS.md).
 
 ## License
 
-[MIT](LICENSE), the same as the original. Copyright (c) 2026 Ayoub-Yone for the original work.
+[MIT](LICENSE), the same as the original. Copyright (c) 2026 Ayoub-Yone for the original work; modifications by Hatem.

@@ -949,6 +949,8 @@ export const uk: Dictionary = {
   "settings.barOutline": "Контур",
   "settings.stoneBar": "Камінь на всій панелі",
   "settings.stoneBarHint": "Полірований камінь кнопки «Пуск» вкриває всю панель замість суцільного кольору. Для кольорових тем і Liquid Glass.",
+  "settings.modifiedBy": "Змінено: Hatem",
+  "settings.modifiedByHint": "Неофіційна версія Lucent Obsidian. Автор оригінальної програми: Ayoub-Yone.",
   "settings.filePocketSection": "Кишеня для файлів",
   "settings.filePocket": "Кнопка «Пуск», яка їсть файли",
   "settings.filePocketHint": "Перетягніть файли на кнопку «Пуск»: вона проковтне їх і поки збереже. Потягніть з неї, щоб відпустити всі разом у чаті чи папці. Ваші файли лишаються на місці.",

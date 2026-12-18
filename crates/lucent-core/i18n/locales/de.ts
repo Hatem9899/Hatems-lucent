@@ -949,6 +949,8 @@ export const de: Dictionary = {
   "settings.barOutline": "Kontur",
   "settings.stoneBar": "Stein auf der ganzen Leiste",
   "settings.stoneBarHint": "Der polierte Stein hinter der Start-Schaltfläche bedeckt die ganze Leiste statt der einfarbigen Fläche. Für die Farbthemen und Liquid Glass.",
+  "settings.modifiedBy": "Bearbeitet von Hatem",
+  "settings.modifiedByHint": "Eine inoffizielle Version von Lucent Obsidian. Die ursprüngliche App stammt von Ayoub-Yone.",
   "settings.filePocketSection": "Dateitasche",
   "settings.filePocket": "Start-Schaltfläche, die Dateien frisst",
   "settings.filePocketHint": "Ziehen Sie Dateien auf die Start-Schaltfläche: Sie verschluckt sie und bewahrt sie vorerst auf. Ziehen Sie von dort, um alle auf einmal in einem Chat oder Ordner abzulegen. Ihre Dateien bleiben, wo sie sind.",

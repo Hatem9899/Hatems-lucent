@@ -949,6 +949,8 @@ export const ar: Dictionary = {
   "settings.barOutline": "الحد",
   "settings.stoneBar": "نقشة الحجر على الشريط كله",
   "settings.stoneBarHint": "نقشة الحجر المصقول اللي ورا زر البداية تغطي الشريط كله بدل اللون السادة. للثيمات الملوّنة وLiquid Glass.",
+  "settings.modifiedBy": "تعديل Hatem",
+  "settings.modifiedByHint": "نسخة معدّلة غير رسمية من Lucent Obsidian. البرنامج الأصلي من صنع Ayoub-Yone.",
   "settings.filePocketSection": "جيب الملفات",
   "settings.filePocket": "زر البداية ياكل الملفات",
   "settings.filePocketHint": "اسحب ملفاتك على صورة زر البداية: ياكلها ويحفظها عنده مؤقتاً. بعدها اسحب من الصورة وأفلتها كلها مرة وحدة في محادثة أو مجلد. ملفاتك الأصلية تبقى مكانها.",

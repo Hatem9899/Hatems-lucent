@@ -932,6 +932,8 @@ export const he: Dictionary = {
   "settings.barOutline": "מתאר",
   "settings.stoneBar": "אבן על כל הסרגל",
   "settings.stoneBarHint": "האבן המלוטשת שמאחורי כפתור התחל מכסה את כל הסרגל במקום הצבע האחיד. לערכות הצבע ול-Liquid Glass.",
+  "settings.modifiedBy": "שונה על ידי Hatem",
+  "settings.modifiedByHint": "גרסה לא רשמית של Lucent Obsidian. היישום המקורי נוצר על ידי Ayoub-Yone.",
   "settings.filePocketSection": "כיס קבצים",
   "settings.filePocket": "כפתור התחל שאוכל קבצים",
   "settings.filePocketHint": "גררו קבצים אל כפתור התחל: הוא בולע אותם ושומר אותם בינתיים. גררו ממנו כדי לשחרר את כולם בבת אחת בצ'אט או בתיקייה. הקבצים שלכם נשארים במקומם.",

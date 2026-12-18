@@ -949,6 +949,8 @@ export const pl: Dictionary = {
   "settings.barOutline": "Obramowanie",
   "settings.stoneBar": "Kamień na całym pasku",
   "settings.stoneBarHint": "Polerowany kamień spod przycisku Start pokrywa cały pasek zamiast jednolitego koloru. Dla motywów kolorowych i Liquid Glass.",
+  "settings.modifiedBy": "Zmodyfikowane przez: Hatem",
+  "settings.modifiedByHint": "Nieoficjalna wersja Lucent Obsidian. Autorem oryginalnej aplikacji jest Ayoub-Yone.",
   "settings.filePocketSection": "Kieszeń na pliki",
   "settings.filePocket": "Przycisk Start, który zjada pliki",
   "settings.filePocketHint": "Przeciągnij pliki na przycisk Start: połknie je i na razie przechowa. Przeciągnij z niego, aby upuścić wszystkie naraz w czacie lub folderze. Twoje pliki zostają na swoim miejscu.",

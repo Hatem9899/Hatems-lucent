@@ -949,6 +949,8 @@ export const es: Dictionary = {
   "settings.barOutline": "Contorno",
   "settings.stoneBar": "Piedra en toda la barra",
   "settings.stoneBarHint": "La piedra pulida del botón Inicio cubre toda la barra en lugar del color liso. Para los temas de color y Liquid Glass.",
+  "settings.modifiedBy": "Modificado por Hatem",
+  "settings.modifiedByHint": "Una versión no oficial de Lucent Obsidian. La aplicación original es de Ayoub-Yone.",
   "settings.filePocketSection": "Bolsillo de archivos",
   "settings.filePocket": "Botón Inicio que come archivos",
   "settings.filePocketHint": "Arrastra archivos al botón Inicio: se los traga y los guarda por ahora. Arrastra desde él para soltarlos todos de una vez en un chat o una carpeta. Tus archivos se quedan donde están.",

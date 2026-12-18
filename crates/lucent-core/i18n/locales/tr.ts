@@ -949,6 +949,8 @@ export const tr: Dictionary = {
   "settings.barOutline": "Kenar çizgisi",
   "settings.stoneBar": "Tüm çubukta taş",
   "settings.stoneBarHint": "Başlat düğmesinin cilalı taşı düz renk yerine tüm çubuğu kaplar. Renkli temalar ve Liquid Glass için.",
+  "settings.modifiedBy": "Hatem tarafından değiştirildi",
+  "settings.modifiedByHint": "Lucent Obsidian'ın resmi olmayan bir sürümü. Asıl uygulamayı Ayoub-Yone yaptı.",
   "settings.filePocketSection": "Dosya cebi",
   "settings.filePocket": "Dosya yiyen Başlat düğmesi",
   "settings.filePocketHint": "Dosyaları Başlat düğmesine sürükleyin: onları yutar ve şimdilik saklar. Hepsini bir sohbete veya klasöre tek seferde bırakmak için düğmeden sürükleyin. Dosyalarınız yerinde kalır.",

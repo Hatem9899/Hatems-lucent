@@ -949,6 +949,8 @@ export const ja: Dictionary = {
   "settings.barOutline": "輪郭線",
   "settings.stoneBar": "バー全体を石にする",
   "settings.stoneBarHint": "スタートボタンの磨かれた石が、単色の代わりにバー全体を覆います。カラーテーマと Liquid Glass で使えます。",
+  "settings.modifiedBy": "Hatem による改変版",
+  "settings.modifiedByHint": "Lucent Obsidian の非公式版です。元のアプリは Ayoub-Yone が制作しました。",
   "settings.filePocketSection": "ファイルポケット",
   "settings.filePocket": "ファイルを食べるスタートボタン",
   "settings.filePocketHint": "ファイルをスタートボタンにドラッグすると、飲み込んで一時的に預かります。ボタンからドラッグすると、チャットやフォルダーにまとめてドロップできます。元のファイルは移動しません。",
