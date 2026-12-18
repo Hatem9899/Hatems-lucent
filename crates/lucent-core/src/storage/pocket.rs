@@ -6,6 +6,8 @@ use crate::storage::shelf::{self, ShelfItem};
 use crate::win32::{app_search, clipboard, file_drag};
 
 const KEY: &str = "file_pocket";
+/// Far more than anyone drops at once: a drop is never cut short without a word.
+const MAX: usize = 5000;
 
 /// What the pocket holds, files that are gone left out.
 pub fn list(db: &Db) -> Vec<ShelfItem> {
@@ -25,7 +27,7 @@ fn save(db: &Db, all: &[String]) -> Result<Vec<ShelfItem>, String> {
 pub fn add(db: &Db, added: Vec<String>) -> Result<Vec<ShelfItem>, String> {
     let ok = added.into_iter().filter(|p| app_search::is_local_path(p) && std::path::Path::new(p).exists()).collect();
     // Gone files leave for good here: the pocket is temporary.
-    save(db, &shelf::merged(existing(db), ok))
+    save(db, &shelf::merged(existing(db), ok, MAX))
 }
 
 /// Empties the pocket; the files stay where they are.
@@ -79,6 +81,10 @@ mod tests {
         assert_eq!(without(existing(&db), &out), [p("c.txt")]);
         std::fs::remove_file(p("b.txt")).unwrap();
         assert_eq!(list(&db).len(), 2, "a deleted file is not offered");
+        // A whole folder of pictures at once: all of them, not the shelf's 64.
+        let many: Vec<String> = (0..150).map(|i| p(&format!("{i}.png"))).collect();
+        many.iter().for_each(|f| std::fs::write(f, "x").unwrap());
+        assert_eq!(add(&db, many).unwrap().len(), 152);
         assert!(clear(&db).unwrap().is_empty());
         assert!(copy(&db).is_err());
         assert!(std::path::Path::new(&p("a.txt")).exists());

@@ -335,7 +335,7 @@ pub fn shape_entries(lang: Lang, round: bool, width: f64, side: bool) -> Vec<Ent
 
 /// On a Start button that holds `n` files: above everything else.
 pub fn pocket_entries(lang: Lang, n: usize) -> [Entry; 2] {
-    let label = |key| intern(i18n::ui_fill(lang, key, &[("n", &n.to_string())]));
+    let label = |key| i18n::ui_fill(lang, key, &[("n", &n.to_string())]);
     [entry(Action::PocketCopy, label("menu.pocketCopy"), '\u{E8C8}', true, false), entry(Action::PocketEmpty, label("menu.pocketEmpty"), '\u{E711}', true, false)]
 }
 

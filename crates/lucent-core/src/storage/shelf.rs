@@ -46,20 +46,20 @@ fn save(db: &Db, all: &[String]) -> Result<Vec<ShelfItem>, String> {
     Ok(list(db))
 }
 
-/// `added` put first (newest first), duplicates (any case) dropped, at most `MAX` kept.
-pub(super) fn merged(mut all: Vec<String>, added: Vec<String>) -> Vec<String> {
-    for p in added.into_iter().take(MAX) {
+/// `added` put first (newest first), duplicates (any case) dropped, at most `max` kept.
+pub(super) fn merged(mut all: Vec<String>, added: Vec<String>, max: usize) -> Vec<String> {
+    for p in added.into_iter().take(max) {
         all.retain(|x| !x.eq_ignore_ascii_case(&p));
         all.insert(0, p);
     }
-    all.truncate(MAX);
+    all.truncate(max);
     all
 }
 
 /// Files dropped on the shelf tile: existing local paths only.
 pub fn add(db: &Db, added: Vec<String>) -> Result<Vec<ShelfItem>, String> {
     let ok: Vec<String> = added.into_iter().filter(|p| app_search::is_local_path(p) && std::path::Path::new(p).exists()).collect();
-    save(db, &merged(paths(db), ok))
+    save(db, &merged(paths(db), ok, MAX))
 }
 
 /// Where dropped texts are kept: `Documents\Lucent` (the real Documents folder, OneDrive's too).
@@ -264,9 +264,9 @@ mod tests {
 
     #[test]
     fn new_paths_go_first_without_duplicates() {
-        let all = merged(vec!["C:\\a".into(), "C:\\b".into()], vec!["c:\\B".into(), "C:\\c".into()]);
+        let all = merged(vec!["C:\\a".into(), "C:\\b".into()], vec!["c:\\B".into(), "C:\\c".into()], MAX);
         assert_eq!(all, ["C:\\c", "c:\\B", "C:\\a"]);
         let many: Vec<String> = (0..100).map(|i| format!("C:\\{i}")).collect();
-        assert_eq!(merged(Vec::new(), many).len(), MAX);
+        assert_eq!(merged(Vec::new(), many, MAX).len(), MAX);
     }
 }
