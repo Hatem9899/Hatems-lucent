@@ -121,7 +121,8 @@ impl Pocket {
     pub fn step(&mut self, dt: f32, count: usize, peek: bool, cursor: (f32, f32), r: [f32; 4]) -> bool {
         // After a rest the first frame's time covers it all.
         let dt = dt.min(0.05);
-        let still = crate::motion::reduced();
+        // The tests time the animation, also on a PC whose Windows animations are off.
+        let still = !cfg!(test) && crate::motion::reduced();
         if let Some(m) = &mut self.meal {
             m.t += dt;
             if m.t >= m.chewed() + HAPPY || still {
